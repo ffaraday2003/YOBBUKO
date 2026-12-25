@@ -15,7 +15,7 @@ The live database has received additional hardening migrations and the notificat
 - Added a private worker-token hash table and a SECURITY DEFINER verification RPC. The raw random token is stored in Supabase Vault; the hash table is not readable by client roles. Only `service_role` can execute the verification RPC.
 - Scheduled `yobbuko-notification-worker` through pg_cron once per minute. The Edge Function uses a custom internal token check before any privileged work. A negative test returned HTTP 401; the authorized scheduler request reached the worker.
 
-The matching SQL migrations and Edge Function source are tracked under `supabase/migrations/` and `supabase/functions/yobbuko-notification-worker/`.
+The matching SQL migrations and Edge Function source are tracked under `supabase/migrations/` and `supabase/functions/yobbuko-notification-worker/`. The migration that attempts to revoke the extension-owned `st_estimatedextent` grants is recorded for audit, but live verification shows the owner ACLs remain unchanged.
 
 ## RLS and direct table access
 
@@ -39,31 +39,31 @@ The spatial RPC search paths have been prepared for the move. After Support comp
 3. Re-run the Security Advisor; the `spatial_ref_sys`, extension-in-public and PostGIS `st_estimatedextent` findings should disappear.
 4. Recycle application connection pools so they no longer look for `public.spatial_ref_sys`.
 
-The remaining PostGIS findings are not fixed yet.
+The remaining PostGIS findings are not fixed yet. Current Security Advisor output reports one critical finding for `public.spatial_ref_sys` with RLS disabled, plus three anonymous-executable and three authenticated-executable PostGIS helper warnings for `st_estimatedextent`.
 
 ## SECURITY DEFINER RPC findings
 
 The advisor still reports authenticated execution of the active customer/rider application RPCs. These are intentionally used as the authenticated API boundary and are not safe to blanket-revoke without breaking customer/rider workflows. The inspected functions apply caller identity, ownership, role or delivery-state checks. The unused legacy `activate_rider_with_location` RPC has been removed from client execution privileges. Keep reviewing the active RPCs as code changes; the advisor warning alone is not proof of an exploit.
 
-The three PostGIS `st_estimatedextent` overloads are extension-owned and their warnings remain until PostGIS is moved out of `public`.
+The three PostGIS `st_estimatedextent` overloads are owned by `supabase_admin`. A migration attempted to revoke `PUBLIC`, `anon` and `authenticated` execution, but a live ACL check confirmed those grants remain unchanged. Do not attempt to change extension ownership or force-revoke them with unsafe workarounds; have Supabase Support remediate them as part of the non-destructive PostGIS move.
 
 ## SMS notification worker: scheduled, awaiting provider secrets
 
 The worker is deployed and the once-per-minute cron job is active. Its internal-token authorization was tested: an invalid token received HTTP 401. When Orange credentials are absent, the worker now logs a warning and returns HTTP 200 with an explicit `blocked: orange_sms_not_configured` result, without claiming queue items or attempting SMS. This treats a known configuration pause as a healthy scheduler cycle instead of generating a continuous 5xx health alert. After adding secrets, the normal worker path must still be verified with a real, consented test SMS.
 
-The authorized worker request currently returns HTTP 503 because these Edge Function environment variables are absent in the production runtime:
+The worker's latest authorized scheduler cycle returns HTTP 200 with an explicit blocked result because these Edge Function environment variables are absent in the connected runtime:
 - `ORANGE_CLIENT_ID`
 - `ORANGE_CLIENT_SECRET`
 - `ORANGE_SMS_SENDER_ADDRESS` (expected value: `tel:+2210000`)
 
 Set these values in Supabase Dashboard → Edge Functions → Secrets. The separate `yobbuko-send-sms` OTP webhook also requires `SEND_SMS_HOOK_SECRET`; its presence in the live runtime has not yet been verified. The admin `platform-readiness` function checks this secret as part of `orange_sms_configured`. Do not put provider credentials or webhook secrets in GitHub or chat. `ORANGE_SMS_SENDER_NAME` is optional and, if used, must meet Orange's sender-name format/approval requirements.
 
-Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The expected no-credentials response is now HTTP 200 with `ok: false`; this does not mean SMS is operational. The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
+Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The expected no-credentials response is HTTP 200 with `ok: false`; this does not mean SMS is operational. The latest Supabase Health Advisor check is clear (no current health issues). The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
 
 ## Performance and health
 
 - Supabase health advisor returned no issues.
-- Performance advisor reported 18 unused-index informational notices. These are expected on a low-traffic/prelaunch database; do not drop indexes needed for delivery lookup, dispatch, financial records or spatial queries solely because they have not yet been used.
+- The latest Performance Advisor check returned no current issues.
 - Security advisor still reports the PostGIS findings described above and authenticated execution of the intended application RPCs.
 
 ## Delivery creation retry safety
