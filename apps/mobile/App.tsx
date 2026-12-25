@@ -94,6 +94,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const trackingLoading = useRef(false);
+  const trackingRefreshPending = useRef(false);
   const refreshSequence = useRef(0);
 
   async function refresh() {
@@ -111,8 +112,11 @@ function CustomerHome({ profile }: { profile: Profile }) {
   useEffect(() => {
     let active = true;
     const loadTracking = async () => {
-      // The ref survives effect restarts when delivery updates arrive mid-poll.
-      if (trackingLoading.current) return;
+      // Queue a fresh pass if orders change while a previous tracking poll is in flight.
+      if (trackingLoading.current) {
+        trackingRefreshPending.current = true;
+        return;
+      }
       trackingLoading.current = true;
       try {
         const moving = orders.filter(o => o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status));
@@ -128,6 +132,10 @@ function CustomerHome({ profile }: { profile: Profile }) {
         if (active) setTracking(Object.fromEntries(results.filter(([, value]) => value).map(([id, value]) => [id, value])));
       } finally {
         trackingLoading.current = false;
+        if (trackingRefreshPending.current) {
+          trackingRefreshPending.current = false;
+          if (active) void loadTracking();
+        }
       }
     };
     void loadTracking();
