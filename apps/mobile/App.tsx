@@ -397,7 +397,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
 function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileChanged: () => Promise<void> }) {
   const [rider, setRider] = useState<{ is_approved: boolean; is_available: boolean; vehicle_type: string } | null>(null);
   const [orders, setOrders] = useState<Delivery[]>([]);
-  const [pin, setPin] = useState('');
+  const [deliveryPins, setDeliveryPins] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [initialLoading, setInitialLoading] = useState(true);
@@ -547,11 +547,12 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
         if (error) throw error;
         successMessage = 'Collecte confirmée. Vous pouvez acheminer le colis au destinataire.';
       } else if (order.status === 'picked_up') {
-        if (!/^\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
-        const { data, error } = await supabase.rpc('confirm_delivery_dropoff', { p_delivery_id: order.id, p_pin: pin });
+        const deliveryPin = deliveryPins[order.id] || '';
+        if (!/^\d{6}$/.test(deliveryPin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
+        const { data, error } = await supabase.rpc('confirm_delivery_dropoff', { p_delivery_id: order.id, p_pin: deliveryPin });
         if (error) throw error;
         if (!data?.ok) throw new Error(data?.code || 'Code de remise incorrect.');
-        setPin('');
+        setDeliveryPins(old => ({ ...old, [order.id]: '' }));
         successMessage = 'Livraison confirmée. Merci d’avoir effectué cette course.';
       }
     } catch (e) { setMessage(errText(e)); setBusy(false); return; }
@@ -574,7 +575,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
       {orders.length === 0 ? <Text style={s.help}>Aucune course attribuée pour le moment.</Text> : orders.map(o => <View key={o.id} style={s.order}>
         <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
         <Text style={s.orderAddress}>Retrait : {o.pickup_label}</Text><Text style={s.orderAddress}>Destination : {o.dropoff_label}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text>
-        {o.status === 'picked_up' ? <Field label="CODE DE REMISE À 6 CHIFFRES" value={pin} onChangeText={setPin} placeholder="000000" keyboardType="numeric" /> : null}
+        {o.status === 'picked_up' ? <Field label="CODE DE REMISE À 6 CHIFFRES" value={deliveryPins[o.id] || ''} onChangeText={value => setDeliveryPins(old => ({ ...old, [o.id]: value.replace(/\D/g, '').slice(0, 6) }))} placeholder="000000" keyboardType="numeric" /> : null}
         {o.status === 'assigned' && <Button title="Refuser cette course" onPress={() => reject(o)} secondary danger busy={busy} />}
         <Button title={o.status === 'assigned' ? 'Accepter la course' : o.status === 'accepted' ? 'Confirmer la collecte' : 'Confirmer la livraison'} onPress={() => progress(o)} busy={busy} />
       </View>)}
