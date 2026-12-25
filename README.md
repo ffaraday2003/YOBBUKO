@@ -8,30 +8,37 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 - Backend: Supabase Auth, PostgreSQL/PostGIS, Realtime and Edge Functions.
 
 ## Repository map
-- \`apps/mobile/\`: shared customer/rider mobile MVP.
-- \`apps/admin/\`: internal operations console MVP.
-- `docs/`: product, implementation, engineering, [pilot test checklist](docs/MOBILE_TEST_CHECKLIST.md) and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md).
-- \`supabase/migrations/\`: ordered SQL foundation and hardening migrations.
-- \`api/\`: OpenAPI contract.
+- `apps/mobile/`: shared customer/rider mobile MVP.
+- `apps/admin/`: internal operations console.
+- `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md).
+- `supabase/migrations/`: ordered SQL foundation and hardening migrations.
+- `supabase/functions/`: Edge Function source and environment-variable template.
+- `api/`: OpenAPI contract.
 
 ## Safety and engineering principles
 - Server calculates fares and controls roles, dispatch, delivery state and ledger entries.
 - Never expose Supabase service-role credentials in client applications.
-- Track rider location only while on duty or handling an active delivery.
+- Track rider location only while on duty or handling an active delivery; current mobile implementation uses foreground location only.
 - Treat Postgres as authoritative; Realtime is a notification channel.
 - Use integer XOF amounts and idempotency keys for operations that can create duplicate work or charges.
-- Validate RLS and privileged functions in staging with distinct customer, rider, admin and service-role identities.
+- Validate RLS and privileged functions with distinct customer, rider, admin and service-role identities.
 
 ## Backend migration order
-1. \`supabase/migrations/0001_yobbuko_schema_v0_1.sql\`
-2. \`supabase/migrations/0002_yobbuko_hardening_v0_2.sql\`
-3. \`supabase/migrations/0003_yobbuko_security_hardening_v0_3.sql\`
+1. `supabase/migrations/0001_yobbuko_schema_v0_1.sql`
+2. `supabase/migrations/0002_yobbuko_hardening_v0_2.sql`
+3. `supabase/migrations/0003_yobbuko_security_hardening_v0_3.sql`
 
-**Do not apply these migrations to production without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
+**Do not apply these foundation migrations to an existing production project without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
 
 ## Current integration status
-The mobile customer/rider MVP and responsive operations console are in active development on the \`feature/mobile-mvp\` branch and proposed in [Pull Request #1](https://github.com/ffaraday2003/YOBBUKO/pull/1). A successful GitHub check does not mean device builds or end-to-end provider tests have passed.
+The mobile customer/rider MVP and responsive operations console are implemented on the `feature/mobile-mvp` branch and proposed in [Pull Request #1](https://github.com/ffaraday2003/YOBBUKO/pull/1). GitHub Actions validates Expo dependency alignment, resolved public Expo config, mobile TypeScript, Android/iOS JavaScript bundle exports, admin TypeScript and admin production build.
 
-The existing Supabase project has deployed Auth/SMS, dispatch, delivery PIN, notification and admin Edge Functions. Destination map/geocoding, background rider location, push notifications, payment-provider integration, document uploads, tariff/service-zone management and full operations workflows remain outstanding.
+The mobile app includes pickup/drop-off map selection and reverse geocoding, server-side quoting, delivery creation, order history, cancellation, dispatch retry, rider onboarding, availability, foreground GPS, offer handling, pickup and PIN-verified completion. The operations console includes admin OTP login, delivery overview, rider review, nearest-rider assignment and an audit log.
 
-Do not accept real delivery orders until provider integrations, regulatory obligations, insurance and operational procedures are approved.
+The connected Supabase project has deployed Auth/SMS, dispatch, delivery PIN, notification and admin Edge Functions. Actual OTP and notification SMS are not verified until Orange provider credentials, sender approval and account readiness are configured. PostGIS remains in the public schema pending a non-destructive Supabase Support relocation. See the security review and pilot plan for release gates.
+
+## Known MVP limitations
+- Foreground GPS only; background tracking and push notifications are not implemented.
+- Payment-provider integration, refunds, document uploads, tariff/service-zone editor, incident management and customer-support workflows remain outstanding.
+- Native Android map rendering requires a restricted Google Maps SDK key supplied through the EAS/build environment.
+- Do not accept real delivery orders until provider integrations, regulatory obligations, insurance and operational procedures are approved.
