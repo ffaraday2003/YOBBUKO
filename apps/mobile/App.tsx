@@ -98,14 +98,25 @@ function CustomerHome({ profile }: { profile: Profile }) {
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
     let active = true;
+    let loading = false;
     const loadTracking = async () => {
-      const moving = orders.filter(o => o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status));
-      const results = await Promise.all(moving.map(async o => {
-        const { data, error } = await supabase.rpc('get_delivery_tracking', { p_delivery_id: o.id });
-        if (error || !data) return [o.id, null] as const;
-        return [o.id, data] as const;
-      }));
-      if (active) setTracking(Object.fromEntries(results.filter(([, value]) => value).map(([id, value]) => [id, value])));
+      if (loading) return;
+      loading = true;
+      try {
+        const moving = orders.filter(o => o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status));
+        const results = await Promise.all(moving.map(async o => {
+          try {
+            const { data, error } = await supabase.rpc('get_delivery_tracking', { p_delivery_id: o.id });
+            if (error || !data) return [o.id, null] as const;
+            return [o.id, data] as const;
+          } catch {
+            return [o.id, null] as const;
+          }
+        }));
+        if (active) setTracking(Object.fromEntries(results.filter(([, value]) => value).map(([id, value]) => [id, value])));
+      } finally {
+        loading = false;
+      }
     };
     void loadTracking();
     const timer = setInterval(() => { void loadTracking(); }, 20000);
