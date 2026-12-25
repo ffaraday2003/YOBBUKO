@@ -29,7 +29,7 @@ function Field(p: { label: string; value: string; onChangeText: (v: string) => v
   return <View style={s.field}><Text style={s.label}>{p.label}</Text><TextInput style={[s.input, p.multiline && s.multiline]} value={p.value} onChangeText={p.onChangeText} placeholder={p.placeholder} placeholderTextColor="#98A6AC" keyboardType={p.keyboardType || 'default'} multiline={p.multiline} autoCapitalize="none" /></View>;
 }
 function Button(p: { title: string; onPress: () => void; secondary?: boolean; danger?: boolean; busy?: boolean; disabled?: boolean }) {
-  return <TouchableOpacity onPress={p.onPress} disabled={p.busy || p.disabled} style={[s.button, p.secondary && s.buttonSecondary, p.danger && s.buttonDanger, (p.busy || p.disabled) && s.disabled]}>{p.busy ? <ActivityIndicator color={p.secondary ? C.navy : C.white} /> : <Text style={[s.buttonText, (p.secondary || p.danger) && s.buttonSecondaryText]}>{p.title}</Text>}</TouchableOpacity>;
+  return <TouchableOpacity onPress={p.onPress} disabled={p.busy || p.disabled} style={[s.button, p.secondary && s.buttonSecondary, p.danger && s.buttonDanger, (p.busy || p.disabled) && s.disabled]}>{p.busy ? <ActivityIndicator color={p.secondary ? C.navy : C.white} /> : <Text style={[s.buttonText, p.secondary && s.buttonSecondaryText, p.danger && s.buttonDangerText]}>{p.title}</Text>}</TouchableOpacity>;
 }
 function Card(p: { title: string; children: React.ReactNode }) {
   return <View style={s.card}><Text style={s.cardTitle}>{p.title}</Text>{p.children}</View>;
@@ -394,6 +394,7 @@ const s = StyleSheet.create({
   buttonSecondary: { backgroundColor: '#E2F5F1' },
   buttonSecondaryText: { color: '#087D76' },
   buttonDanger: { backgroundColor: '#FCEAEA' },
+  buttonDangerText: { color: '#A33E3E' },
   disabled: { opacity: 0.55 },
   help: { color: C.muted, fontSize: 12, lineHeight: 18 },
   body: { color: C.ink, fontSize: 14, lineHeight: 22, marginBottom: 12 },
