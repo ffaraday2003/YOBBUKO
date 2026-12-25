@@ -311,7 +311,15 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     let active = true;
     let uploadingLocation = false;
     let subscription: Location.LocationSubscription | null = null;
-    Location.watchPositionAsync(
+    // Re-check permission when availability is enabled; permission may have
+    // been revoked in the device settings since the previous session.
+    void Location.getForegroundPermissionsAsync().then(permission => {
+      if (!active) return;
+      if (permission.status !== 'granted') {
+        setMessage('Autorisez la localisation dans les réglages du téléphone pour partager votre position pendant les livraisons.');
+        return;
+      }
+      return Location.watchPositionAsync(
       { accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 50 },
       position => {
         // A location callback can already be queued when the rider goes offline.
@@ -329,9 +337,10 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
           uploadingLocation = false;
         });
       }
-    ).then(next => {
-      if (active) subscription = next;
-      else next.remove();
+      ).then(next => {
+        if (active) subscription = next;
+        else next.remove();
+      });
     }).catch(error => {
       if (active) setMessage('Suivi GPS indisponible : ' + errText(error));
     });
