@@ -28,8 +28,8 @@ function Brand({ inverse = false }: { inverse?: boolean }) {
 function Field(p: { label: string; value: string; onChangeText: (v: string) => void; placeholder?: string; keyboardType?: 'default' | 'phone-pad' | 'numeric' | 'decimal-pad'; multiline?: boolean }) {
   return <View style={s.field}><Text style={s.label}>{p.label}</Text><TextInput style={[s.input, p.multiline && s.multiline]} value={p.value} onChangeText={p.onChangeText} placeholder={p.placeholder} placeholderTextColor="#98A6AC" keyboardType={p.keyboardType || 'default'} multiline={p.multiline} autoCapitalize="none" /></View>;
 }
-function Button(p: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean }) {
-  return <TouchableOpacity onPress={p.onPress} disabled={p.busy || p.disabled} style={[s.button, p.secondary && s.buttonSecondary, (p.busy || p.disabled) && s.disabled]}>{p.busy ? <ActivityIndicator color={p.secondary ? C.navy : C.white} /> : <Text style={[s.buttonText, p.secondary && s.buttonSecondaryText]}>{p.title}</Text>}</TouchableOpacity>;
+function Button(p: { title: string; onPress: () => void; secondary?: boolean; danger?: boolean; busy?: boolean; disabled?: boolean }) {
+  return <TouchableOpacity onPress={p.onPress} disabled={p.busy || p.disabled} style={[s.button, p.secondary && s.buttonSecondary, p.danger && s.buttonDanger, (p.busy || p.disabled) && s.disabled]}>{p.busy ? <ActivityIndicator color={p.secondary ? C.navy : C.white} /> : <Text style={[s.buttonText, (p.secondary || p.danger) && s.buttonSecondaryText]}>{p.title}</Text>}</TouchableOpacity>;
 }
 function Card(p: { title: string; children: React.ReactNode }) {
   return <View style={s.card}><Text style={s.cardTitle}>{p.title}</Text>{p.children}</View>;
@@ -256,6 +256,17 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     } catch (e) { setMessage(errText(e)); }
     finally { setBusy(false); }
   }
+  async function reject(order: Delivery) {
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.rpc('reject_delivery_offer', { p_delivery_id: order.id });
+      if (error) throw error;
+      setMessage('Course refusée. Le dispatch peut proposer la livraison à un autre livreur.');
+      await refresh();
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+
   async function progress(order: Delivery) {
     setBusy(true); setMessage('');
     try {
@@ -289,6 +300,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
         <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
         <Text style={s.orderAddress}>Retrait : {o.pickup_label}</Text><Text style={s.orderAddress}>Destination : {o.dropoff_label}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text>
         {o.status === 'picked_up' ? <Field label="CODE DE REMISE À 6 CHIFFRES" value={pin} onChangeText={setPin} placeholder="000000" keyboardType="numeric" /> : null}
+        {o.status === 'assigned' && <Button title="Refuser cette course" onPress={() => reject(o)} secondary danger busy={busy} />}
         <Button title={o.status === 'assigned' ? 'Accepter la course' : o.status === 'accepted' ? 'Confirmer la collecte' : 'Confirmer la livraison'} onPress={() => progress(o)} busy={busy} />
       </View>)}
       <Button title="Actualiser les courses" onPress={() => refresh()} secondary />
@@ -381,6 +393,7 @@ const s = StyleSheet.create({
   buttonText: { color: C.white, fontSize: 14, fontWeight: '900' },
   buttonSecondary: { backgroundColor: '#E2F5F1' },
   buttonSecondaryText: { color: '#087D76' },
+  buttonDanger: { backgroundColor: '#FCEAEA' },
   disabled: { opacity: 0.55 },
   help: { color: C.muted, fontSize: 12, lineHeight: 18 },
   body: { color: C.ink, fontSize: 14, lineHeight: 22, marginBottom: 12 },
