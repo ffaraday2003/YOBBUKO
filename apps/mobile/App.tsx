@@ -462,7 +462,17 @@ export default function App() {
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, []);
   async function refreshProfile() { if (session?.user?.id) await loadProfile(session.user.id); }
-  async function signOut() { await supabase.auth.signOut(); setProfile(null); setSession(null); }
+  async function signOut() {
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      setProfile(null);
+      setSession(null);
+      setError('');
+    } catch (e) {
+      setError(errText(e));
+    }
+  }
 
   if (!isSupabaseConfigured) return <SafeAreaView style={s.safe}><View style={s.auth}><Brand /><Card title="Configuration requise"><Text style={s.body}>Copiez apps/mobile/.env.example vers apps/mobile/.env et renseignez l’URL Supabase et la clé publishable du projet. Ne placez aucun secret service_role dans l’application.</Text></Card></View></SafeAreaView>;
   if (loading) return <SafeAreaView style={s.center}><ActivityIndicator color={C.teal} size="large" /><Text style={s.help}>Chargement de YOBBUKO…</Text></SafeAreaView>;
