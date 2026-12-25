@@ -59,7 +59,7 @@ export async function listRiderDeliveries(riderId: string): Promise<Delivery[]> 
 
 export async function issueDeliveryPin(deliveryId: string, existingPin?: string) {
   let pin = existingPin;
-  if (pin !== undefined && !/^\\d{6}$/.test(pin)) throw new Error('Le code de remise enregistré est invalide.');
+  if (pin !== undefined && !/^\d{6}$/.test(pin)) throw new Error('Le code de remise enregistré est invalide.');
   if (!pin) {
     const bytes = await Crypto.getRandomBytesAsync(4);
     const value = (((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0) % 1000000;
