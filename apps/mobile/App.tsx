@@ -46,17 +46,21 @@ function AuthScreen() {
   async function sendCode() {
     if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('Entrez un numéro au format international, par exemple +221771234567.');
     setBusy(true); setMessage('');
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim(), options: { data: { full_name: name.trim() || 'Client YOBBUKO' } } });
-    setBusy(false);
-    if (error) return setMessage(errText(error));
-    setSent(true); setMessage('Code envoyé par SMS. Saisissez les 6 chiffres reçus.');
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim(), options: { data: { full_name: name.trim() || 'Client YOBBUKO' } } });
+      if (error) throw error;
+      setSent(true); setMessage('Code envoyé par SMS. Saisissez les 6 chiffres reçus.');
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
   }
   async function verify() {
     if (!/^\d{6}$/.test(otp.trim())) return setMessage('Le code doit contenir 6 chiffres.');
     setBusy(true); setMessage('');
-    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
-    setBusy(false);
-    if (error) setMessage(errText(error));
+    try {
+      const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
+      if (error) throw error;
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
   }
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={s.auth} keyboardShouldPersistTaps="handled">
     <Brand />
