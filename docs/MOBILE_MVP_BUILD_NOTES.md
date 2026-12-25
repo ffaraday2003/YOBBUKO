@@ -16,3 +16,20 @@
 
 ## Known backend advisory
 Supabase inspection flagged \`public.spatial_ref_sys\` because RLS is disabled. It is a PostGIS extension reference table. Review whether it is exposed to client roles before changing it; do not blindly enable RLS without confirming required read access and policies.
+
+
+## Security review performed (2026-12-25)
+- All inspected application tables in \`public\` have RLS enabled except the PostGIS extension reference table \`public.spatial_ref_sys\`.
+- Supabase's security advisor classifies this as critical. The table has grants for both \`anon\` and \`authenticated\`, including write privileges, so it should not be left publicly writable.
+- No database change was made from this review. The table is extension-managed; enabling RLS without a SELECT policy may break legitimate coordinate reference lookups.
+- Suggested review SQL (run only after confirming the intended read policy):
+  \`\`\`sql
+  ALTER TABLE public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY "Allow read access to spatial_ref_sys"
+    ON public.spatial_ref_sys FOR SELECT
+    TO anon, authenticated
+    USING (true);
+  \`\`\`
+  This preserves read access while RLS denies writes unless separate write policies are created. Confirm PostGIS behavior and extension ownership before applying.
+- \`public.delivery_sms_notifications\` and \`public.orange_sms_rate_limit\` have RLS enabled and no policies; inspection shows table grants only to \`postgres\` and \`service_role\`, which is appropriate for backend-only access.
+- The security advisor also reports extension functions marked SECURITY DEFINER. The app's delivery RPCs are expected to be privileged operations, but each must continue to validate \`auth.uid()\`, ownership, role, delivery assignment and state transitions. Do not grant these RPCs to \`anon\`.
