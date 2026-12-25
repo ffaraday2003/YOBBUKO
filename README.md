@@ -34,10 +34,9 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Database security tests
 The [application security contract test](supabase/tests/app_security_contract_test.sql) checks the 15 application tables for RLS, absence of direct client write grants, the intended authenticated customer/rider RPC surface, service-role-only dispatch/admin operations, delivery-quote idempotency, and server-only PIN/SMS functions. The [delivery quote contract test](supabase/tests/delivery_quote_contract_test.sql) checks the Phase 1 fare examples, 15% commission / 85% rider split, and service-zone inside/boundary/outside spatial semantics.
 
-Run it against a disposable local Supabase database after applying the complete migration chain. The repository now includes `supabase/config.toml` targeting PostgreSQL 17, matching the connected project's server major version. The local test stack remains separate from the connected project; review the config and migration chain before running:
+The repository includes `supabase/config.toml` targeting PostgreSQL 17, matching the connected project's server major version. However, the live project reports 66 applied migration records while this branch contains only the three foundation migration files. A clean local stack cannot yet reproduce the connected backend; reconcile the live schema and reconstruct a reviewed migration baseline first. See [live migration reconciliation](docs/LIVE_MIGRATION_RECONCILIATION_2026-12-25.md). Once that work is complete, run the test suite against a disposable local database:
 
 ```sh
-supabase init
 supabase start
 supabase test db
 ```
