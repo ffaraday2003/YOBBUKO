@@ -1,0 +1,16 @@
+ALTER FUNCTION public.accept_delivery(uuid) SET search_path = '';
+ALTER FUNCTION public.admin_set_rider_approval(uuid, boolean) SET search_path = '';
+ALTER FUNCTION public.apply_as_rider(text) SET search_path = '';
+ALTER FUNCTION public.audit_delivery_change() SET search_path = '';
+ALTER FUNCTION public.cancel_own_pending_delivery(uuid, text) SET search_path = '';
+ALTER FUNCTION public.claim_delivery_sms_notification(uuid, text) SET search_path = '';
+ALTER FUNCTION public.cleanup_expired_dispatch_offers() SET search_path = '';
+ALTER FUNCTION public.confirm_delivery_dropoff(uuid, text) SET search_path = '';
+ALTER FUNCTION public.confirm_delivery_pickup(uuid) SET search_path = '';
+ALTER FUNCTION public.create_delivery_from_quote(uuid, text, text, text, text, text, text) SET search_path = '';
+ALTER FUNCTION public.expire_delivery_offers(uuid) SET search_path = '';
+ALTER FUNCTION public.get_unprocessed_delivery_notification_events() SET search_path = '';
+ALTER FUNCTION public.reject_delivery_offer(uuid) SET search_path = '';
+ALTER FUNCTION public.reserve_orange_sms_slot() SET search_path = '';
+ALTER FUNCTION public.set_delivery_pin(uuid, text) SET search_path = '';
+ALTER FUNCTION public.set_rider_availability(boolean) SET search_path = '';

@@ -1,0 +1,5 @@
+-- Remove unused PostGIS extent helpers from the exposed API surface.
+-- YOBBUKO does not call these functions; keep service_role access unchanged.
+REVOKE EXECUTE ON FUNCTION public.st_estimatedextent(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.st_estimatedextent(text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.st_estimatedextent(text, text, text, boolean) FROM PUBLIC, anon, authenticated;

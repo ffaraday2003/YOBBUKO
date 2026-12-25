@@ -1,17 +1,23 @@
-name: Mobile checks
+name: YOBBUKO application checks
 
 on:
   push:
     paths:
       - "apps/mobile/**"
+      - "apps/admin/**"
+      - "supabase/functions/**"
+      - "supabase/tests/**"
       - ".github/workflows/mobile-checks.yml"
   pull_request:
     paths:
       - "apps/mobile/**"
+      - "apps/admin/**"
+      - "supabase/functions/**"
+      - "supabase/tests/**"
       - ".github/workflows/mobile-checks.yml"
 
 jobs:
-  typecheck:
+  mobile-checks:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,9 +26,45 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "20"
           cache: npm
           cache-dependency-path: apps/mobile/package.json
       - run: npm install --no-audit --no-fund
+      - run: npx expo install --check
+      - run: npx expo config --type public
       - run: npm run typecheck
       - run: npx expo export --platform android
+      - run: npx expo export --platform ios
+
+
+  edge-function-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check every deployed Edge Function source
+        shell: bash
+        run: |
+          set -euo pipefail
+          for entrypoint in supabase/functions/*/index.ts; do
+            echo "Checking ${entrypoint}"
+            deno check "${entrypoint}"
+          done
+
+  admin-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/admin/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build

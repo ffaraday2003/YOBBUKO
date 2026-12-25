@@ -1,41 +1,32 @@
-# YOBBUKO mobile app
+# YOBBUKO Mobile MVP
 
-Expo / React Native application for the YOBBUKO customer and rider experiences on iOS and Android.
+Expo / React Native application shared by iOS and Android.
 
-## Requirements
-- Node.js 20 LTS and npm
-- Expo Go for a device preview, or native build tooling for device builds
+## Included in this build
+- Supabase phone OTP authentication and session persistence.
+- Customer delivery quote using the server-side \`quote_delivery\` RPC.
+- Delivery creation using \`create_delivery_from_quote\`, then dispatch through the deployed \`dispatch-delivery\` Edge Function.
+- Customer delivery history, Realtime refresh, pending-order cancellation and dispatch retry.
+- Fresh rider location tracking for the customer's active delivery; stale locations are not shown as live.
+- Six-digit delivery PIN issuance through the deployed \`issue-delivery-pin\` Edge Function.
+- Rider application, approval state, availability, foreground GPS updates, offer acceptance/rejection, pickup and PIN-verified completion.
 
 ## Setup
-1. Copy `.env.example` to `.env`.
-2. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the YOBBUKO Supabase project.
-3. Install dependencies with `npm install`.
-4. Run `npm start` and scan the QR code with Expo Go.
+1. Install Node.js 20.19.4 or newer.
+2. Copy \`.env.example\` to \`.env\`.
+3. Set the Supabase URL and publishable key for project \`ykzaibnvikdmmjjbcopu\`.
+4. From this directory run \`npm install\`.
+5. Run \`npx expo install --check\` and align Expo-managed package versions if required.
+6. Run \`npm run typecheck\`, then \`npm start\` and scan the Expo Go QR code.
+7. For device builds, install the EAS CLI and authenticate with the Expo account that owns this app. Run \`eas build --profile preview --platform android\` for an installable test APK; use \`eas build --profile production --platform android\` for the Play Store AAB.
 
-## Implemented
-- French-first YOBBUKO mobile shell.
-- Phone-number OTP sign-in and verification using Supabase Auth.
-- Persistent mobile auth sessions using AsyncStorage and foreground token refresh.
-- Profile and role loaded from the protected `profiles` table; the app does not expose a client-side role switch.
-- Customer map-based pickup/drop-off selection and server-calculated XOF fare quotes.
-- Customer delivery creation from a valid, unexpired quote, followed by dispatch invocation.
-- Customer delivery history from the authenticated user's own records.
-- Rider application through the server-side `apply_as_rider` RPC.
-- Rider approval status and online/offline availability through the server-side `set_rider_availability` RPC.
-- Rider delivery actions through server-side accept, reject, pickup and time-limited drop-off PIN RPCs.
-- Rider delivery completion never reads or exposes the stored PIN hash.
+For native Android maps, set GOOGLE_MAPS_API_KEY in the local build environment or EAS environment. app.config.ts adds it to the Android native configuration only when supplied. Do not store a real key in Git.
 
-## Configuration still required
-- Enable Supabase Phone Auth and configure a supported SMS provider or a verified Auth Send SMS Hook before real OTP sign-in can work. The separate Orange transactional-SMS Edge Function does not automatically configure Supabase Auth OTP delivery.
-- Add the YOBBUKO Supabase URL and publishable key to the local `.env`; never place service-role keys or provider secrets in the app.
-- Configure and validate Dakar service-zone boundaries and active fare rules before customers can request quotes; the app rejects locations outside configured zones.
-- Finish customer address/map selection, quote and booking screens, realtime tracking, payments, and the operations web console.
+Never put a Supabase service-role key, Orange API secret, or SMS hook secret in the mobile application.
 
-## Security notes
-- The role shown in the app is read from the database profile and is not user-selectable.
-- Rider approval, availability, dispatch acceptance, pickup and delivery completion are enforced by backend RPCs.
-- All customer/rider data access remains subject to Supabase RLS.
-- Do not accept live orders until SMS, zone/fare setup, payment providers, insurance, and operational/legal launch checks are complete.
-
-## Checks
-Run `npm run typecheck` from this directory.
+## Known MVP boundaries
+- Pickup and destination can be selected by tapping the interactive Dakar map. Separate markers, best-effort reverse geocoded address suggestions, device-GPS shortcuts and editable coordinates are available. Provider-backed autocomplete and turn-by-turn routing are not implemented.
+- GPS updates are foreground-only in this iteration; background rider tracking and push notifications are not implemented.
+- Payment methods are not enabled until merchant credentials, webhooks and reconciliation are fully verified.
+- Rider onboarding creates a rider application; document upload and operations approval remain an operations workflow.
+- This is a development MVP, not a production release. Complete dependency checks, device testing, RLS tests, privacy review and field pilot before accepting real orders.
