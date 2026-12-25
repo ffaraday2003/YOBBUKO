@@ -16,7 +16,17 @@ type Delivery = {
 };
 type Rider = { user_id: string; vehicle_type: string; is_approved: boolean; is_available: boolean; created_at: string };
 type Audit = { id: number; action: string; resource_type: string; resource_id: string | null; details: Record<string, unknown>; created_at: string };
-type Tab = 'overview' | 'deliveries' | 'riders' | 'audit';
+type Tab = 'overview' | 'deliveries' | 'riders' | 'audit' | 'readiness';
+type PlatformReadiness = {
+  generated_at: string;
+  active_service_zones: number;
+  active_fare_rules: number;
+  rider_applications: number;
+  approved_riders: number;
+  available_riders: number;
+  pending_deliveries: number;
+  checks: Record<string, boolean>;
+};
 const statusNames: Record<string, string> = {
   pending: 'En attente', assigned: 'Livreur proposé', accepted: 'Acceptée',
   picked_up: 'En cours', delivered: 'Livrée', cancelled: 'Annulée', failed: 'Échec'
@@ -78,6 +88,9 @@ export default function App() {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [audit, setAudit] = useState<Audit[]>([]);
+  const [readiness, setReadiness] = useState<PlatformReadiness | null>(null);
+  const [readinessLoading, setReadinessLoading] = useState(false);
+  const [readinessError, setReadinessError] = useState('');
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -200,6 +213,27 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  const loadReadiness = useCallback(async () => {
+    setReadinessLoading(true);
+    setReadinessError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('platform-readiness', { body: {} });
+      if (error) throw error;
+      if (!data || typeof data.active_service_zones !== 'number' || typeof data.active_fare_rules !== 'number' || !data.checks) {
+        throw new Error('La vérification de préparation a renvoyé une réponse invalide.');
+      }
+      setReadiness(data as PlatformReadiness);
+    } catch (e) {
+      setReadinessError(errorMessage(e));
+    } finally {
+      setReadinessLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (profile && tab === 'readiness') void loadReadiness();
+  }, [profile, tab, loadReadiness]);
+
   async function signOut() {
     setMessage('');
     try {
@@ -219,13 +253,13 @@ export default function App() {
     <aside className="sidebar">
       <Brand />
       <div className="side-label">ESPACE OPÉRATIONS</div>
-      {([{ id: 'overview', label: 'Vue d’ensemble', icon: '▦' }, { id: 'deliveries', label: 'Livraisons', icon: '↗' }, { id: 'riders', label: 'Livreurs', icon: '◉' }, { id: 'audit', label: 'Journal d’activité', icon: '≡' }] as const).map(item =>
+      {([{ id: 'overview', label: 'Vue d’ensemble', icon: '▦' }, { id: 'deliveries', label: 'Livraisons', icon: '↗' }, { id: 'riders', label: 'Livreurs', icon: '◉' }, { id: 'audit', label: 'Journal d’activité', icon: '≡' }, { id: 'readiness', label: 'Préparation', icon: '✓' }] as const).map(item =>
         <button key={item.id} className={'nav-item ' + (tab === item.id ? 'active' : '')} onClick={() => setTab(item.id)}><span>{item.icon}</span>{item.label}</button>
       )}
       <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{profile.full_name.slice(0,1).toUpperCase()}</div><div><b>{profile.full_name}</b><small>Administrateur</small></div></div><button className="logout" onClick={signOut}>Déconnexion</button></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><p className="eyebrow">YOBBUKO / OPÉRATIONS</p><h1>{tab === 'overview' ? 'Vue d’ensemble' : tab === 'deliveries' ? 'Gestion des livraisons' : tab === 'riders' ? 'Gestion des livreurs' : 'Journal d’activité'}</h1></div><button className="refresh" onClick={() => void refresh()} disabled={busy}>{busy ? 'Actualisation…' : '↻ Actualiser'}</button></header>
+      <header className="topbar"><div><p className="eyebrow">YOBBUKO / OPÉRATIONS</p><h1>{tab === 'overview' ? 'Vue d’ensemble' : tab === 'deliveries' ? 'Gestion des livraisons' : tab === 'riders' ? 'Gestion des livreurs' : tab === 'audit' ? 'Journal d’activité' : 'Préparation du lancement'}</h1></div><button className="refresh" onClick={() => void refresh()} disabled={busy}>{busy ? 'Actualisation…' : '↻ Actualiser'}</button></header>
       {message && <div className="notice">{message}</div>}
       {tab === 'overview' && <>
         <section className="stats">
@@ -242,6 +276,33 @@ export default function App() {
       {tab === 'deliveries' && <section className="panel"><div className="panel-head"><h2>Suivi des commandes</h2><select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Tous les statuts</option>{Object.entries(statusNames).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></div><DeliveryTable rows={visibleDeliveries} profiles={profiles} onAssign={id => void adminAction('assign_pending_delivery',{delivery_id:id})} busy={busy} /></section>}
       {tab === 'riders' && <section className="panel"><div className="panel-head"><h2>Profils livreurs</h2><span className="count">{pendingRiders.length} en attente</span></div><RiderList rows={riders} profiles={profiles} onApprove={id => void adminAction('approve_rider',{rider_id:id})} onSuspend={id => void adminAction('suspend_rider',{rider_id:id})} busy={busy} /></section>}
       {tab === 'audit' && <section className="panel"><div className="panel-head"><h2>Actions administratives récentes</h2></div><div className="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Ressource</th><th>Référence</th><th>Détails</th></tr></thead><tbody>{audit.map(a => <tr key={a.id}><td>{date(a.created_at)}</td><td><b>{a.action}</b></td><td>{a.resource_type}</td><td className="mono">{a.resource_id || '—'}</td><td>{JSON.stringify(a.details || {})}</td></tr>)}</tbody></table>{audit.length===0 && <Empty text="Aucune action enregistrée." />}</div></section>}
+      {tab === 'readiness' && <section className="panel">
+        <div className="panel-head"><div><h2>État opérationnel</h2><p className="muted">Contrôle en lecture seule des prérequis côté serveur. Aucun tarif, périmètre ni compte n’est modifié.</p></div><button className="refresh" onClick={() => void loadReadiness()} disabled={readinessLoading}>{readinessLoading ? 'Vérification…' : '↻ Vérifier'}</button></div>
+        {readinessError && <div className="notice" role="alert">{readinessError}</div>}
+        {readinessLoading && !readiness && <div className="empty">Vérification des prérequis…</div>}
+        {readiness && <>
+          <section className="stats readiness-stats">
+            <Stat label="Zones actives" value={readiness.active_service_zones} />
+            <Stat label="Tarifs actifs" value={readiness.active_fare_rules} />
+            <Stat label="Livreurs approuvés" value={readiness.approved_riders} />
+            <Stat label="Livreurs disponibles" value={readiness.available_riders} />
+          </section>
+          <div className="readiness-list">
+            {([
+              ['service_zone_configured', 'Périmètre de service Dakar configuré'],
+              ['fare_rules_configured', 'Grille tarifaire active'],
+              ['rider_onboarding_started', 'Candidatures livreurs reçues'],
+              ['rider_available_for_dispatch', 'Livreur disponible pour le dispatch'],
+              ['orange_sms_configured', 'Orange SMS et OTP configurés'],
+              ['notification_worker_configured', 'Envoi des notifications configuré'],
+              ['notification_scheduler_configured', 'Planification des notifications activée'],
+              ['pilot_ready', 'Plateforme prête pour le pilote']
+            ] as const).map(([key,label]) => <div className="readiness-row" key={key}><span>{label}</span><b className={'readiness-state ' + (readiness.checks[key] ? 'ready' : 'blocked')}>{readiness.checks[key] ? 'Validé' : 'À traiter'}</b></div>)}
+          </div>
+          <p className="hint">Commandes en attente : {readiness.pending_deliveries}. Dernière vérification : {date(readiness.generated_at)}.</p>
+          <p className="hint">Les zones et tarifs doivent être définis et approuvés par l’exploitant. Cet écran ne crée ni n’active automatiquement de configuration opérationnelle.</p>
+        </>}
+      </section>}
       <footer>YOBBUKO · Console interne · Les changements sensibles sont exécutés côté serveur et journalisés.</footer>
     </main>
   </div>;
