@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Linking, KeyboardAvoidingView, Platform, SafeAreaView,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
@@ -93,15 +93,16 @@ function CustomerHome({ profile }: { profile: Profile }) {
   const [pins, setPins] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const trackingLoading = useRef(false);
 
   async function refresh() { setOrders(await listCustomerDeliveries(profile.id)); }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
     let active = true;
-    let loading = false;
     const loadTracking = async () => {
-      if (loading) return;
-      loading = true;
+      // The ref survives effect restarts when delivery updates arrive mid-poll.
+      if (trackingLoading.current) return;
+      trackingLoading.current = true;
       try {
         const moving = orders.filter(o => o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status));
         const results = await Promise.all(moving.map(async o => {
@@ -115,7 +116,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
         }));
         if (active) setTracking(Object.fromEntries(results.filter(([, value]) => value).map(([id, value]) => [id, value])));
       } finally {
-        loading = false;
+        trackingLoading.current = false;
       }
     };
     void loadTracking();
