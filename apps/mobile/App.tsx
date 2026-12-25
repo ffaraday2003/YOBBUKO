@@ -492,7 +492,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
         if (error) throw error;
         successMessage = 'Collecte confirmée. Vous pouvez acheminer le colis au destinataire.';
       } else if (order.status === 'picked_up') {
-        if (!/^\\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
+        if (!/^\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
         const { data, error } = await supabase.rpc('confirm_delivery_dropoff', { p_delivery_id: order.id, p_pin: pin });
         if (error) throw error;
         if (!data?.ok) throw new Error(data?.code || 'Code de remise incorrect.');
