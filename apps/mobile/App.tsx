@@ -1,105 +1,369 @@
-import React, { useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { supabase } from './src/lib/supabase';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, SafeAreaView,
+  ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
+} from 'react-native';
+import * as Location from 'expo-location';
+import { supabase, isSupabaseConfigured } from './src/lib/supabase';
+import { createDelivery, issueDeliveryPin, listCustomerDeliveries, listRiderDeliveries, requestQuote } from './src/lib/deliveryApi';
+import type { Delivery, Profile, Quote } from './src/types';
 
-type Role = 'client' | 'rider';
-type Tab = 'home' | 'orders' | 'profile';
-
-const copy = {
-  client: {
-    title: 'Vos livraisons, simplement.',
-    subtitle: 'Envoyez un colis à Dakar en quelques étapes.',
-    primary: 'Demander une livraison',
-    items: ['Adresse de retrait et destination', 'Estimation du prix avant confirmation', 'Suivi des étapes de livraison', 'Confirmation de réception sécurisée'],
-  },
-  rider: {
-    title: 'Vos courses, en toute clarté.',
-    subtitle: 'Gérez votre disponibilité et vos livraisons.',
-    primary: 'Voir mes offres',
-    items: ['Compte livreur soumis à validation', 'Disponibilité contrôlée', 'Offres avec délai d’acceptation', 'Confirmation de collecte et de livraison'],
-  },
+const C = { navy: '#142B3B', teal: '#12A89D', paper: '#F4F7F6', ink: '#203846', muted: '#647783', line: '#DCE6E4', white: '#FFFFFF' };
+const money = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' FCFA';
+const statuses: Record<string, string> = {
+  pending: 'Recherche d’un livreur', assigned: 'Livreur proposé', accepted: 'Course acceptée',
+  picked_up: 'Colis récupéré · en route', delivered: 'Livrée', cancelled: 'Annulée', failed: 'À vérifier'
+};
+const errText = (e: unknown) => {
+  const message = (e as Error)?.message || 'Une erreur inattendue est survenue.';
+  if (message.includes('outside an active service zone')) return 'Cette adresse est en dehors de la zone actuellement desservie.';
+  if (message.includes('Fare rules are not configured')) return 'Les tarifs de cette zone ne sont pas encore configurés.';
+  if (message.includes('Pickup and dropoff')) return 'Vérifiez les adresses de retrait et de destination.';
+  return message;
 };
 
-export default function App() {
-  const [role, setRole] = useState<Role>('client');
-  const [tab, setTab] = useState<Tab>('home');
-  const current = copy[role];
+function Brand({ inverse = false }: { inverse?: boolean }) {
+  return <View><Text style={[s.logo, inverse && { color: C.white }]}>YOBBU<Text style={{ color: C.teal }}>KO</Text></Text><Text style={[s.tagline, inverse && { color: '#C4D3D8' }]}>LA LIVRAISON, SIMPLEMENT.</Text></View>;
+}
+function Field(p: { label: string; value: string; onChangeText: (v: string) => void; placeholder?: string; keyboardType?: 'default' | 'phone-pad' | 'numeric' | 'decimal-pad'; multiline?: boolean }) {
+  return <View style={s.field}><Text style={s.label}>{p.label}</Text><TextInput style={[s.input, p.multiline && s.multiline]} value={p.value} onChangeText={p.onChangeText} placeholder={p.placeholder} placeholderTextColor="#98A6AC" keyboardType={p.keyboardType || 'default'} multiline={p.multiline} autoCapitalize="none" /></View>;
+}
+function Button(p: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean }) {
+  return <TouchableOpacity onPress={p.onPress} disabled={p.busy || p.disabled} style={[s.button, p.secondary && s.buttonSecondary, (p.busy || p.disabled) && s.disabled]}>{p.busy ? <ActivityIndicator color={p.secondary ? C.navy : C.white} /> : <Text style={[s.buttonText, p.secondary && s.buttonSecondaryText]}>{p.title}</Text>}</TouchableOpacity>;
+}
+function Card(p: { title: string; children: React.ReactNode }) {
+  return <View style={s.card}><Text style={s.cardTitle}>{p.title}</Text>{p.children}</View>;
+}
+function Notice({ children }: { children: React.ReactNode }) { return <Text style={s.notice}>{children}</Text>; }
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.logo}>YOBBU<Text style={styles.logoAccent}>KO</Text></Text>
-          <Text style={styles.caption}>LA LIVRAISON, SIMPLEMENT.</Text>
-        </View>
-
-        <View style={styles.switcher}>
-          <Pressable onPress={() => { setRole('client'); setTab('home'); }} style={[styles.switch, role === 'client' && styles.switchActive]}>
-            <Text style={[styles.switchText, role === 'client' && styles.switchTextActive]}>Client</Text>
-          </Pressable>
-          <Pressable onPress={() => { setRole('rider'); setTab('home'); }} style={[styles.switch, role === 'rider' && styles.switchActive]}>
-            <Text style={[styles.switchText, role === 'rider' && styles.switchTextActive]}>Livreur</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.hero}>
-          <Text style={styles.eyebrow}>{role === 'client' ? 'ESPACE CLIENT' : 'ESPACE LIVREUR'}</Text>
-          <Text style={styles.title}>{tab === 'home' ? current.title : tab === 'orders' ? 'Historique' : 'Mon profil'}</Text>
-          <Text style={styles.subtitle}>{tab === 'home' ? current.subtitle : 'Cette rubrique sera connectée à votre compte YOBBUKO.'}</Text>
-          {tab === 'home' && <Pressable style={styles.cta} onPress={() => setTab('orders')}><Text style={styles.ctaText}>{current.primary}</Text></Pressable>}
-        </View>
-
-        <Text style={styles.sectionTitle}>{tab === 'home' ? 'Ce que vous pouvez faire' : 'À venir dans cette rubrique'}</Text>
-        {(tab === 'home' ? current.items : ['Connexion sécurisée par téléphone', 'Données synchronisées avec le backend Supabase', 'Historique personnel et informations de compte']).map((item) => (
-          <View key={item} style={styles.listItem}><View style={styles.dot} /><Text style={styles.listText}>{item}</Text></View>
-        ))}
-
-        <View style={styles.notice}>
-          <Text style={styles.noticeTitle}>Version de développement</Text>
-          <Text style={styles.noticeText}>{supabase ? 'Configuration Supabase détectée. Les parcours nécessitent encore les fonctions serveur et les tests de sécurité.' : 'Backend non configuré dans cet environnement. Ajoutez les variables du fichier .env.example pour connecter un projet Supabase.'}</Text>
-        </View>
-
-        <View style={styles.bottom}>
-          {(['home', 'orders', 'profile'] as Tab[]).map((item) => (
-            <Pressable key={item} onPress={() => setTab(item)} style={styles.navItem}>
-              <Text style={[styles.navText, tab === item && styles.navActive]}>{item === 'home' ? 'Accueil' : item === 'orders' ? 'Livraisons' : 'Profil'}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+function AuthScreen() {
+  const [phone, setPhone] = useState('+221');
+  const [name, setName] = useState('');
+  const [otp, setOtp] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function sendCode() {
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('Entrez un numéro au format international, par exemple +221771234567.');
+    setBusy(true); setMessage('');
+    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim(), options: { data: { full_name: name.trim() || 'Client YOBBUKO' } } });
+    setBusy(false);
+    if (error) return setMessage(errText(error));
+    setSent(true); setMessage('Code envoyé par SMS. Saisissez les 6 chiffres reçus.');
+  }
+  async function verify() {
+    if (!/^\d{6}$/.test(otp.trim())) return setMessage('Le code doit contenir 6 chiffres.');
+    setBusy(true); setMessage('');
+    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
+    setBusy(false);
+    if (error) setMessage(errText(error));
+  }
+  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={s.auth} keyboardShouldPersistTaps="handled">
+    <Brand />
+    <Text style={s.hero}>Vos livraisons, simplement.</Text>
+    <Text style={s.sub}>Connectez-vous avec votre numéro de téléphone pour demander ou effectuer une livraison à Dakar.</Text>
+    <Card title="Connexion sécurisée">
+      {!sent ? <><Field label="NOM COMPLET (FACULTATIF)" value={name} onChangeText={setName} placeholder="Votre nom" /><Field label="TÉLÉPHONE" value={phone} onChangeText={setPhone} placeholder="+221771234567" keyboardType="phone-pad" /><Button title="Recevoir mon code SMS" onPress={sendCode} busy={busy} /></>
+      : <><Text style={s.help}>Code envoyé au {phone}</Text><Field label="CODE À 6 CHIFFRES" value={otp} onChangeText={setOtp} placeholder="123456" keyboardType="numeric" /><Button title="Vérifier et continuer" onPress={verify} busy={busy} /><Button title="Modifier le numéro" onPress={() => { setSent(false); setOtp(''); }} secondary /></>}
+      {!!message && <Text style={s.message}>{message}</Text>}
+    </Card>
+    <Text style={s.foot}>En continuant, vous acceptez l’utilisation de votre numéro pour sécuriser votre compte et vous transmettre les informations relatives à vos livraisons.</Text>
+  </ScrollView></KeyboardAvoidingView>;
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F7F6' },
-  container: { padding: 22, paddingBottom: 38 },
-  header: { marginTop: 18, marginBottom: 26 },
-  logo: { color: '#142B3B', fontSize: 27, fontWeight: '900', letterSpacing: 2 },
-  logoAccent: { color: '#12A89D' },
-  caption: { color: '#667780', fontSize: 10, letterSpacing: 2, marginTop: 5, fontWeight: '700' },
-  switcher: { flexDirection: 'row', backgroundColor: '#E4ECEA', borderRadius: 14, padding: 4, marginBottom: 22 },
-  switch: { flex: 1, padding: 12, alignItems: 'center', borderRadius: 11 },
-  switchActive: { backgroundColor: '#FFFFFF' },
-  switchText: { color: '#667780', fontWeight: '700' },
-  switchTextActive: { color: '#142B3B' },
-  hero: { backgroundColor: '#142B3B', padding: 22, borderRadius: 22, marginBottom: 28 },
-  eyebrow: { color: '#7CD6CC', fontSize: 10, letterSpacing: 1.5, fontWeight: '800' },
-  title: { color: '#FFFFFF', fontSize: 29, lineHeight: 34, fontWeight: '900', marginTop: 12 },
-  subtitle: { color: '#C4D3D8', fontSize: 14, lineHeight: 21, marginTop: 10 },
-  cta: { backgroundColor: '#12A89D', borderRadius: 12, padding: 15, alignItems: 'center', marginTop: 22 },
-  ctaText: { color: '#FFFFFF', fontWeight: '900' },
-  sectionTitle: { color: '#142B3B', fontSize: 18, fontWeight: '900', marginBottom: 14 },
-  listItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#12A89D', marginRight: 12 },
-  listText: { color: '#405664', fontSize: 14, flex: 1 },
-  notice: { backgroundColor: '#FFF3D4', padding: 15, borderRadius: 13, marginTop: 24 },
-  noticeTitle: { color: '#755100', fontWeight: '900', marginBottom: 5 },
-  noticeText: { color: '#755100', fontSize: 12, lineHeight: 18 },
-  bottom: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 22, marginTop: 20, borderTopWidth: 1, borderTopColor: '#DCE6E4' },
-  navItem: { padding: 8 },
-  navText: { color: '#7B8C92', fontWeight: '700', fontSize: 12 },
-  navActive: { color: '#12A89D' },
+function CustomerHome({ profile }: { profile: Profile }) {
+  const [pickup, setPickup] = useState('');
+  const [dropoff, setDropoff] = useState('');
+  const [pLat, setPLat] = useState('');
+  const [pLng, setPLng] = useState('');
+  const [dLat, setDLat] = useState('');
+  const [dLng, setDLng] = useState('');
+  const [category, setCategory] = useState<'small_parcel' | 'document' | 'medium_parcel'>('small_parcel');
+  const [recipient, setRecipient] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [note, setNote] = useState('');
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [orders, setOrders] = useState<Delivery[]>([]);
+  const [pins, setPins] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function refresh() { setOrders(await listCustomerDeliveries(profile.id)); }
+  useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
+  useEffect(() => {
+    const channel = supabase.channel('customer-deliveries-' + profile.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries', filter: 'customer_id=eq.' + profile.id }, () => { void refresh().catch(e => setMessage(errText(e))); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [profile.id]);
+
+  async function useLocation() {
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) throw new Error('Autorisez la localisation pour renseigner le point de retrait.');
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setPLat(String(pos.coords.latitude)); setPLng(String(pos.coords.longitude));
+      setMessage('Position GPS renseignée pour le retrait. Vérifiez le libellé de l’adresse.');
+    } catch (e) { setMessage(errText(e)); }
+  }
+  const input = useMemo(() => ({
+    pickupLabel: pickup.trim(), dropoffLabel: dropoff.trim(),
+    pickupLat: Number(pLat), pickupLng: Number(pLng), dropoffLat: Number(dLat), dropoffLng: Number(dLng),
+    parcelCategory: category, recipientName: recipient.trim(), recipientPhone: recipientPhone.trim(), note: note.trim()
+  }), [pickup, dropoff, pLat, pLng, dLat, dLng, category, recipient, recipientPhone, note]);
+
+  async function getQuote() {
+    if (!input.pickupLabel || !input.dropoffLabel) return setMessage('Renseignez les adresses de retrait et de destination.');
+    if (!pLat || !pLng || !dLat || !dLng || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
+    if (recipientPhone && !/^\+[1-9]\d{7,14}$/.test(recipientPhone)) return setMessage('Le téléphone du destinataire doit être au format international.');
+    setBusy(true); setMessage('');
+    try { setQuote(await requestQuote(input)); setMessage('Devis calculé par le serveur. Il expire dans 10 minutes.'); }
+    catch (e) { setQuote(null); setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+  async function submit() {
+    if (!quote) return;
+    setBusy(true); setMessage('');
+    try {
+      const result = await createDelivery(input, quote.quote_id);
+      setQuote(null);
+      setMessage(result.dispatchWarning ? 'Demande créée. L’attribution sera relancée par les opérations.' : 'Demande créée. Recherche d’un livreur en cours.');
+      await refresh();
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+  async function makePin(id: string) {
+    setBusy(true); setMessage('');
+    try {
+      const result = await issueDeliveryPin(id);
+      setPins(old => ({ ...old, [id]: result.delivery_pin }));
+      setMessage(result.sms_sent ? 'Code envoyé par SMS. Ne le communiquez au livreur qu’au moment de la remise.' : 'Code créé, mais le SMS n’a pas été envoyé. Communiquez-le au livreur uniquement au moment de la remise.');
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+
+  return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <View style={s.top}><View><Text style={s.eyebrow}>ESPACE CLIENT</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
+    <Card title="Nouvelle livraison">
+      <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
+      <Button title="Utiliser ma position actuelle pour le retrait" onPress={useLocation} secondary />
+      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={setPLat} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={setPLng} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
+      <Field label="ADRESSE DE DESTINATION" value={dropoff} onChangeText={v => { setDropoff(v); setQuote(null); }} placeholder="Ex. Mermoz, près de la pharmacie" />
+      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE DESTINATION" value={dLat} onChangeText={setDLat} placeholder="14.7060" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE DESTINATION" value={dLng} onChangeText={setDLng} placeholder="-17.4750" keyboardType="decimal-pad" /></View></View>
+      <Text style={s.label}>TYPE DE COLIS</Text>
+      <View style={s.choices}>{([{ key: 'small_parcel', label: 'Petit colis' }, { key: 'document', label: 'Document' }, { key: 'medium_parcel', label: 'Colis moyen' }] as const).map(x => <TouchableOpacity key={x.key} onPress={() => { setCategory(x.key); setQuote(null); }} style={[s.choice, category === x.key && s.choiceOn]}><Text style={[s.choiceText, category === x.key && s.choiceTextOn]}>{x.label}</Text></TouchableOpacity>)}</View>
+      <Field label="NOM DU DESTINATAIRE (FACULTATIF)" value={recipient} onChangeText={setRecipient} placeholder="Nom du destinataire" />
+      <Field label="TÉLÉPHONE DU DESTINATAIRE (FACULTATIF)" value={recipientPhone} onChangeText={setRecipientPhone} placeholder="+221771234567" keyboardType="phone-pad" />
+      <Field label="INSTRUCTIONS (FACULTATIF)" value={note} onChangeText={setNote} placeholder="Repère, étage, précisions utiles" multiline />
+      {quote ? <View style={s.quote}><Text style={s.help}>DEVIS SERVEUR · {Math.round(quote.distance_meters)} MÈTRES</Text><Text style={s.quotePrice}>{money(quote.fare_xof)}</Text><Text style={s.help}>Valable jusqu’à {new Date(quote.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</Text><Button title="Confirmer la demande" onPress={submit} busy={busy} /><Button title="Recalculer le devis" onPress={getQuote} secondary /></View> : <Button title="Calculer le prix" onPress={getQuote} busy={busy} />}
+      <Text style={s.foot}>Le prix est calculé par le serveur selon la zone et la grille tarifaire active. Aucune estimation locale n’est utilisée.</Text>
+    </Card>
+    <Card title="Mes livraisons">
+      {orders.length === 0 ? <Text style={s.help}>Vos demandes apparaîtront ici.</Text> : orders.map(o => <View key={o.id} style={s.order}>
+        <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
+        <Text style={s.orderAddress}>{o.pickup_label}  →  {o.dropoff_label}</Text>
+        <View style={s.orderBottom}><Text style={s.help}>{new Date(o.created_at).toLocaleString('fr-FR')}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text></View>
+        {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Code de remise : ' + pins[o.id] : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
+      </View>)}
+      <Button title="Actualiser" onPress={() => refresh().catch(e => setMessage(errText(e)))} secondary />
+    </Card>
+    {!!message && <Text style={s.message}>{message}</Text>}
+  </ScrollView>;
+}
+
+function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileChanged: () => Promise<void> }) {
+  const [rider, setRider] = useState<{ is_approved: boolean; is_available: boolean; vehicle_type: string } | null>(null);
+  const [orders, setOrders] = useState<Delivery[]>([]);
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function refresh() {
+    const [rr, dd] = await Promise.all([
+      supabase.from('rider_profiles').select('is_approved,is_available,vehicle_type').eq('user_id', profile.id).maybeSingle(),
+      listRiderDeliveries(profile.id)
+    ]);
+    if (rr.error) throw rr.error;
+    setRider(rr.data); setOrders(dd);
+  }
+  useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
+  useEffect(() => {
+    const channel = supabase.channel('rider-assignments-' + profile.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries', filter: 'rider_id=eq.' + profile.id }, () => { void refresh().catch(e => setMessage(errText(e))); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [profile.id]);
+
+  async function apply() {
+    setBusy(true); setMessage('');
+    const { error } = await supabase.rpc('apply_as_rider', { p_vehicle_type: 'motorcycle' });
+    if (error) setMessage(errText(error));
+    else { setMessage('Candidature envoyée. Elle sera examinée par l’équipe YOBBUKO.'); await onProfileChanged(); await refresh(); }
+    setBusy(false);
+  }
+  async function availability() {
+    setBusy(true); setMessage('');
+    try {
+      if (!rider?.is_available) {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (!permission.granted) throw new Error('La localisation est nécessaire pour recevoir des courses.');
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const { error: availError } = await supabase.rpc('set_rider_availability', { p_available: true });
+        if (availError) throw availError;
+        const { error: locError } = await supabase.rpc('update_rider_location', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude });
+        if (locError) { await supabase.rpc('set_rider_availability', { p_available: false }); throw locError; }
+      } else {
+        const { error } = await supabase.rpc('set_rider_availability', { p_available: false });
+        if (error) throw error;
+      }
+      await refresh();
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+  async function progress(order: Delivery) {
+    setBusy(true); setMessage('');
+    try {
+      if (order.status === 'assigned') {
+        const { error } = await supabase.rpc('accept_delivery', { p_delivery_id: order.id });
+        if (error) throw error;
+      } else if (order.status === 'accepted') {
+        const { error } = await supabase.rpc('confirm_delivery_pickup', { p_delivery_id: order.id });
+        if (error) throw error;
+      } else if (order.status === 'picked_up') {
+        if (!/^\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
+        const { data, error } = await supabase.rpc('confirm_delivery_dropoff', { p_delivery_id: order.id, p_pin: pin });
+        if (error) throw error;
+        if (!data?.ok) throw new Error(data?.code || 'Code de remise incorrect.');
+        setPin('');
+      }
+      await refresh();
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+
+  if (profile.role === 'customer') return <ScrollView contentContainerStyle={s.content}><Card title="Devenir livreur YOBBUKO"><Text style={s.body}>Rejoignez le réseau de livreurs à moto de Dakar. Votre compte doit être validé avant de recevoir des courses.</Text><Button title="Déposer ma candidature" onPress={apply} busy={busy} /></Card>{!!message && <Text style={s.message}>{message}</Text>}</ScrollView>;
+  if (!rider) return <View style={s.center}><ActivityIndicator color={C.teal} /><Text style={s.help}>Chargement du profil livreur…</Text></View>;
+  if (!rider.is_approved) return <ScrollView contentContainerStyle={s.content}><Card title="Candidature en cours d’examen"><Text style={s.body}>Votre profil livreur a été créé. L’équipe YOBBUKO doit valider votre dossier avant activation.</Text><Text style={s.help}>Véhicule déclaré : {rider.vehicle_type === 'motorcycle' ? 'Moto' : rider.vehicle_type}</Text><Button title="Actualiser le statut" onPress={() => refresh()} secondary /></Card>{!!message && <Text style={s.message}>{message}</Text>}</ScrollView>;
+
+  return <ScrollView contentContainerStyle={s.content}>
+    <View style={s.top}><View><Text style={s.eyebrow}>ESPACE LIVREUR</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
+    <Card title="Disponibilité"><Text style={s.body}>{rider.is_available ? 'Vous êtes visible pour le dispatch. Actualisez votre position régulièrement.' : 'Passez disponible lorsque vous êtes prêt à recevoir une course.'}</Text><Button title={rider.is_available ? 'Passer hors ligne' : 'Passer disponible'} onPress={availability} busy={busy} secondary={!rider.is_available} /></Card>
+    <Card title="Mes courses actives">
+      {orders.length === 0 ? <Text style={s.help}>Aucune course attribuée pour le moment.</Text> : orders.map(o => <View key={o.id} style={s.order}>
+        <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
+        <Text style={s.orderAddress}>Retrait : {o.pickup_label}</Text><Text style={s.orderAddress}>Destination : {o.dropoff_label}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text>
+        {o.status === 'picked_up' ? <Field label="CODE DE REMISE À 6 CHIFFRES" value={pin} onChangeText={setPin} placeholder="000000" keyboardType="numeric" /> : null}
+        <Button title={o.status === 'assigned' ? 'Accepter la course' : o.status === 'accepted' ? 'Confirmer la collecte' : 'Confirmer la livraison'} onPress={() => progress(o)} busy={busy} />
+      </View>)}
+      <Button title="Actualiser les courses" onPress={() => refresh()} secondary />
+    </Card>
+    {!!message && <Text style={s.message}>{message}</Text>}
+  </ScrollView>;
+}
+
+export default function App() {
+  const [session, setSession] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [view, setView] = useState<'customer' | 'rider'>('customer');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadProfile(userId: string) {
+    const { data, error: e } = await supabase.from('profiles').select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
+    if (e) { setError(e.message); return; }
+    if (!data) { setError('Profil introuvable. Contactez le support YOBBUKO.'); return; }
+    setProfile(data as Profile); setView(data.role === 'rider' ? 'rider' : 'customer'); setError('');
+  }
+  useEffect(() => {
+    if (!isSupabaseConfigured) { setLoading(false); return; }
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setSession(data.session);
+      if (data.session?.user) void loadProfile(data.session.user.id).finally(() => setLoading(false));
+      else setLoading(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (next?.user) { setLoading(true); setTimeout(() => { if (mounted) void loadProfile(next.user.id).finally(() => setLoading(false)); }, 0); }
+      else { setProfile(null); setLoading(false); }
+    });
+    return () => { mounted = false; listener.subscription.unsubscribe(); };
+  }, []);
+  async function refreshProfile() { if (session?.user?.id) await loadProfile(session.user.id); }
+  async function signOut() { await supabase.auth.signOut(); setProfile(null); setSession(null); }
+
+  if (!isSupabaseConfigured) return <SafeAreaView style={s.safe}><View style={s.auth}><Brand /><Card title="Configuration requise"><Text style={s.body}>Copiez apps/mobile/.env.example vers apps/mobile/.env et renseignez l’URL Supabase et la clé publishable du projet. Ne placez aucun secret service_role dans l’application.</Text></Card></View></SafeAreaView>;
+  if (loading) return <SafeAreaView style={s.center}><ActivityIndicator color={C.teal} size="large" /><Text style={s.help}>Chargement de YOBBUKO…</Text></SafeAreaView>;
+  if (!session) return <SafeAreaView style={s.safe}><StatusBar barStyle="dark-content" /><AuthScreen /></SafeAreaView>;
+  if (error) return <SafeAreaView style={s.safe}><View style={s.auth}><Card title="Compte YOBBUKO"><Text style={s.message}>{error}</Text><Button title="Se déconnecter" onPress={signOut} secondary /></Card></View></SafeAreaView>;
+  if (!profile) return <SafeAreaView style={s.center}><ActivityIndicator color={C.teal} /></SafeAreaView>;
+
+  return <SafeAreaView style={s.safe}>
+    <StatusBar barStyle="light-content" backgroundColor={C.navy} />
+    <View style={s.header}><Brand inverse /><TouchableOpacity onPress={signOut}><Text style={s.logout}>Déconnexion</Text></TouchableOpacity></View>
+    {profile.role === 'admin' ? <View style={s.content}><Card title="Console d’administration"><Text style={s.body}>Compte administrateur reconnu. La console web sera développée dans un module séparé.</Text></Card></View> :
+      <>
+        <View style={s.switcher}>
+          <TouchableOpacity onPress={() => setView('customer')} style={[s.switch, view === 'customer' && s.switchOn]}><Text style={[s.switchText, view === 'customer' && s.switchTextOn]}>Client</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setView('rider')} style={[s.switch, view === 'rider' && s.switchOn]}><Text style={[s.switchText, view === 'rider' && s.switchTextOn]}>Livreur</Text></TouchableOpacity>
+        </View>
+        {view === 'customer' ? <CustomerHome profile={profile} /> : <RiderHome profile={profile} onProfileChanged={refreshProfile} />}
+      </>
+    }
+  </SafeAreaView>;
+}
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: C.paper },
+  header: { backgroundColor: C.navy, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  logo: { color: C.navy, fontSize: 28, fontWeight: '900', letterSpacing: 3 },
+  tagline: { color: C.muted, fontSize: 9, fontWeight: '800', letterSpacing: 2, marginTop: 2 },
+  logout: { color: C.white, fontWeight: '800', fontSize: 12 },
+  auth: { padding: 22, paddingTop: 42, paddingBottom: 50 },
+  hero: { fontSize: 28, fontWeight: '900', color: C.navy, lineHeight: 34, marginTop: 30, marginBottom: 8 },
+  sub: { color: C.muted, fontSize: 15, lineHeight: 23, marginBottom: 24 },
+  content: { padding: 16, paddingBottom: 44 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  eyebrow: { color: C.teal, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
+  pageTitle: { color: C.navy, fontSize: 25, fontWeight: '900', marginTop: 3 },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#DDF3EF', color: C.navy, textAlign: 'center', textAlignVertical: 'center', fontWeight: '900', fontSize: 18, overflow: 'hidden', paddingTop: 9 },
+  switcher: { flexDirection: 'row', backgroundColor: '#E2EAE8', padding: 5, marginHorizontal: 16, marginTop: 12, marginBottom: 4, borderRadius: 12 },
+  switch: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 9 },
+  switchOn: { backgroundColor: C.white },
+  switchText: { color: C.muted, fontWeight: '800' },
+  switchTextOn: { color: C.navy },
+  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 16, marginBottom: 14 },
+  cardTitle: { color: C.navy, fontSize: 18, fontWeight: '900', marginBottom: 12 },
+  field: { marginBottom: 10, flex: 1 },
+  label: { color: C.muted, fontSize: 10, fontWeight: '900', letterSpacing: 0.5, marginBottom: 5 },
+  input: { backgroundColor: '#FBFDFC', borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: C.ink, fontSize: 14 },
+  multiline: { minHeight: 66, textAlignVertical: 'top' },
+  coords: { flexDirection: 'row', gap: 8 },
+  coord: { flex: 1 },
+  button: { backgroundColor: C.teal, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14, alignItems: 'center', marginTop: 8 },
+  buttonText: { color: C.white, fontSize: 14, fontWeight: '900' },
+  buttonSecondary: { backgroundColor: '#E2F5F1' },
+  buttonSecondaryText: { color: '#087D76' },
+  disabled: { opacity: 0.55 },
+  help: { color: C.muted, fontSize: 12, lineHeight: 18 },
+  body: { color: C.ink, fontSize: 14, lineHeight: 22, marginBottom: 12 },
+  foot: { color: C.muted, fontSize: 10, lineHeight: 16, marginTop: 10 },
+  message: { color: C.navy, backgroundColor: '#E4F4F1', borderRadius: 10, padding: 12, fontSize: 12, lineHeight: 18, marginBottom: 12 },
+  notice: { color: '#755100', backgroundColor: '#FFF3D4', padding: 12, borderRadius: 10, fontSize: 12, lineHeight: 18 },
+  choices: { flexDirection: 'row', gap: 6, marginBottom: 12 },
+  choice: { borderWidth: 1, borderColor: C.line, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 8, flex: 1, alignItems: 'center' },
+  choiceOn: { borderColor: C.teal, backgroundColor: '#E2F5F1' },
+  choiceText: { color: C.muted, fontSize: 11, fontWeight: '700' },
+  choiceTextOn: { color: '#087D76' },
+  quote: { backgroundColor: '#F0F8F6', borderRadius: 12, padding: 13, marginTop: 12 },
+  quotePrice: { color: C.navy, fontSize: 28, fontWeight: '900', marginVertical: 3 },
+  order: { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, marginBottom: 10 },
+  orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  orderRef: { color: C.navy, fontWeight: '900', fontSize: 13 },
+  pill: { color: '#087D76', backgroundColor: '#E2F5F1', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 20, fontSize: 10, fontWeight: '800', flexShrink: 1 },
+  orderAddress: { color: C.ink, fontSize: 12, lineHeight: 18, marginTop: 8 },
+  orderBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
+  orderPrice: { color: C.navy, fontSize: 16, fontWeight: '900', marginTop: 8 },
+  center: { flex: 1, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }
 });
