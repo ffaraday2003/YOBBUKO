@@ -4,6 +4,7 @@ import {
   ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import * as Location from 'expo-location';
+import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 import { createDelivery, issueDeliveryPin, listCustomerDeliveries, listRiderDeliveries, requestQuote, retryDeliveryDispatch } from './src/lib/deliveryApi';
 import type { Delivery, Profile, Quote } from './src/types';
@@ -79,6 +80,7 @@ function AuthScreen() {
 function CustomerHome({ profile }: { profile: Profile }) {
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
+  const [mapPoint, setMapPoint] = useState<'pickup' | 'dropoff'>('pickup');
   const [pLat, setPLat] = useState('');
   const [pLng, setPLng] = useState('');
   const [dLat, setDLat] = useState('');
@@ -179,6 +181,37 @@ function CustomerHome({ profile }: { profile: Profile }) {
       setMessage(baseMessage + accuracyWarning);
     } catch (e) { setMessage(errText(e)); }
   }
+  async function selectMapPoint(event: MapPressEvent) {
+    const target = mapPoint;
+    const { latitude, longitude } = event.nativeEvent.coordinate;
+    if (target === 'pickup') {
+      setPLat(String(latitude));
+      setPLng(String(longitude));
+    } else {
+      setDLat(String(latitude));
+      setDLng(String(longitude));
+    }
+    setQuote(null);
+    try {
+      const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+      const place = places[0];
+      const address = place
+        ? [place.name, place.street, place.district, place.city]
+            .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
+            .join(', ')
+        : '';
+      if (address) {
+        if (target === 'pickup') setPickup(address);
+        else setDropoff(address);
+      }
+      setMessage(address
+        ? (target === 'pickup' ? 'Point de retrait' : 'Destination') + ' sélectionné : ' + address
+        : 'Coordonnées GPS enregistrées. Ajoutez un libellé pour ce point.');
+    } catch {
+      setMessage('Coordonnées GPS enregistrées. Ajoutez ou vérifiez le libellé de ce point.');
+    }
+  }
+
   function previewPoint(lat: string, lng: string) {
     const latitude = parseCoordinate(lat);
     const longitude = parseCoordinate(lng);
@@ -300,6 +333,22 @@ function CustomerHome({ profile }: { profile: Profile }) {
   return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
     <View style={s.top}><View><Text style={s.eyebrow}>ESPACE CLIENT</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
     <Card title="Nouvelle livraison">
+      <Text style={s.label}>SÉLECTION SUR LA CARTE · DAKAR</Text>
+      <View style={s.choices}>
+        <View style={s.coord}><Button title={mapPoint === 'pickup' ? 'Choisir le retrait ✓' : 'Point de retrait'} onPress={() => setMapPoint('pickup')} secondary={mapPoint !== 'pickup'} /></View>
+        <View style={s.coord}><Button title={mapPoint === 'dropoff' ? 'Choisir la destination ✓' : 'Destination'} onPress={() => setMapPoint('dropoff')} secondary={mapPoint !== 'dropoff'} /></View>
+      </View>
+      <MapView
+        style={s.map}
+        initialRegion={{ latitude: 14.7167, longitude: -17.4677, latitudeDelta: 0.12, longitudeDelta: 0.12 }}
+        onPress={selectMapPoint}
+      >
+        {pLat.trim() && pLng.trim() && Number.isFinite(parseCoordinate(pLat)) && Number.isFinite(parseCoordinate(pLng)) &&
+          <Marker coordinate={{ latitude: parseCoordinate(pLat), longitude: parseCoordinate(pLng) }} title="Retrait" pinColor={C.teal} />}
+        {dLat.trim() && dLng.trim() && Number.isFinite(parseCoordinate(dLat)) && Number.isFinite(parseCoordinate(dLng)) &&
+          <Marker coordinate={{ latitude: parseCoordinate(dLat), longitude: parseCoordinate(dLng) }} title="Destination" pinColor="#E28B35" />}
+      </MapView>
+      <Text style={s.help}>Touchez la carte pour placer le point sélectionné. Vous pouvez ensuite ajuster les coordonnées ou l’adresse ci-dessous.</Text>
       <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
       <Button title="Utiliser ma position actuelle pour le retrait" onPress={() => useLocation('pickup')} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
@@ -640,6 +689,7 @@ const s = StyleSheet.create({
   input: { backgroundColor: '#FBFDFC', borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: C.ink, fontSize: 14 },
   multiline: { minHeight: 66, textAlignVertical: 'top' },
   coords: { flexDirection: 'row', gap: 8 },
+  map: { height: 230, borderRadius: 12, marginBottom: 10 },
   coord: { flex: 1 },
   button: { backgroundColor: C.teal, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14, alignItems: 'center', marginTop: 8 },
   buttonText: { color: C.white, fontSize: 14, fontWeight: '900' },
