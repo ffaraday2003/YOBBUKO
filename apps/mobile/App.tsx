@@ -372,6 +372,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   }, [profile.id]);
 
   async function apply() {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       const { error } = await supabase.rpc('apply_as_rider', { p_vehicle_type: 'motorcycle' });
@@ -406,6 +407,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     finally { setBusy(false); }
   }
   async function reject(order: Delivery) {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       const { error } = await supabase.rpc('reject_delivery_offer', { p_delivery_id: order.id });
@@ -417,6 +419,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   }
 
   async function progress(order: Delivery) {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       if (order.status === 'assigned') {
