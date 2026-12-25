@@ -6,7 +6,7 @@ Repository branch reviewed: `feature/mobile-mvp`
 
 ## Finding
 
-The connected Supabase database reports PostgreSQL 17.12 and 55 applied migration records. The repository currently contains only the three foundation SQL files (`0001`–`0003`) under `supabase/migrations/`. The live project therefore has substantial schema-history drift: later live migrations are not represented as ordered, replayable source files in this branch.
+The connected Supabase database reports PostgreSQL 17.12 and 66 applied migration records. The repository currently contains only the three foundation SQL files (`0001`–`0003`) under `supabase/migrations/`. The live project therefore has substantial schema-history drift: later live migrations are not represented as ordered, replayable source files in this branch.
 
 This is a release and disaster-recovery blocker. A clean local database cannot be expected to reproduce the connected backend from the current migration directory. The local Supabase CLI configuration now targets PostgreSQL 17, but that alone does not make the schema reproducible.
 
