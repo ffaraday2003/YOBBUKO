@@ -449,15 +449,22 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
         const { error: availError } = await supabase.rpc('set_rider_availability', { p_available: true });
         if (availError) throw availError;
         const { error: locError } = await supabase.rpc('update_rider_location', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude });
-        if (locError) { await supabase.rpc('set_rider_availability', { p_available: false }); throw locError; }
+        if (locError) {
+          await supabase.rpc('set_rider_availability', { p_available: false });
+          throw locError;
+        }
+        setMessage('Vous êtes maintenant disponible pour recevoir des courses.');
       } else {
         const { error } = await supabase.rpc('set_rider_availability', { p_available: false });
         if (error) throw error;
+        setMessage('Vous êtes maintenant hors ligne.');
       }
-      await refresh();
-    } catch (e) { setMessage(errText(e)); }
+    } catch (e) { setMessage(errText(e)); setBusy(false); return; }
+    try { await refresh(); }
+    catch { setMessage(current => current + ' Votre changement a été enregistré ; actualisez pour vérifier votre statut.'); }
     finally { setBusy(false); }
   }
+
   async function reject(order: Delivery) {
     if (busy) return;
     setBusy(true); setMessage('');
@@ -465,30 +472,37 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
       const { error } = await supabase.rpc('reject_delivery_offer', { p_delivery_id: order.id });
       if (error) throw error;
       setMessage('Course refusée. Le dispatch peut proposer la livraison à un autre livreur.');
-      await refresh();
-    } catch (e) { setMessage(errText(e)); }
+    } catch (e) { setMessage(errText(e)); setBusy(false); return; }
+    try { await refresh(); }
+    catch { setMessage(current => current + ' Actualisez vos courses pour vérifier leur statut.'); }
     finally { setBusy(false); }
   }
 
   async function progress(order: Delivery) {
     if (busy) return;
     setBusy(true); setMessage('');
+    let successMessage = '';
     try {
       if (order.status === 'assigned') {
         const { error } = await supabase.rpc('accept_delivery', { p_delivery_id: order.id });
         if (error) throw error;
+        successMessage = 'Course acceptée.';
       } else if (order.status === 'accepted') {
         const { error } = await supabase.rpc('confirm_delivery_pickup', { p_delivery_id: order.id });
         if (error) throw error;
+        successMessage = 'Collecte confirmée. Vous pouvez acheminer le colis au destinataire.';
       } else if (order.status === 'picked_up') {
-        if (!/^\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
+        if (!/^\\d{6}$/.test(pin)) throw new Error('Saisissez le code de remise à 6 chiffres communiqué par le destinataire.');
         const { data, error } = await supabase.rpc('confirm_delivery_dropoff', { p_delivery_id: order.id, p_pin: pin });
         if (error) throw error;
         if (!data?.ok) throw new Error(data?.code || 'Code de remise incorrect.');
         setPin('');
+        successMessage = 'Livraison confirmée. Merci d’avoir effectué cette course.';
       }
-      await refresh();
-    } catch (e) { setMessage(errText(e)); }
+    } catch (e) { setMessage(errText(e)); setBusy(false); return; }
+    setMessage(successMessage);
+    try { await refresh(); }
+    catch { setMessage(current => current + ' Actualisez vos courses pour vérifier le dernier statut.'); }
     finally { setBusy(false); }
   }
 
