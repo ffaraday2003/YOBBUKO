@@ -25,6 +25,7 @@ const statuses: Record<string, string> = {
 const errText = (e: unknown) => {
   const message = (e as Error)?.message || 'Une erreur inattendue est survenue.';
   if (message.includes('outside an active service zone')) return 'Cette adresse est en dehors de la zone actuellement desservie.';
+  if (message.includes('Dropoff is outside the pickup service zone')) return 'La destination est en dehors de la zone pilote actuellement desservie.';
   if (message.includes('Fare rules are not configured')) return 'Les tarifs de cette zone ne sont pas encore configurés.';
   if (message.includes('Pickup and dropoff')) return 'Vérifiez les adresses de retrait et de destination.';
   return message;
@@ -341,7 +342,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
     <View style={s.top}><View><Text style={s.eyebrow}>ESPACE CLIENT</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
     <Card title="Nouvelle livraison">
-      <Text style={s.label}>SÉLECTION SUR LA CARTE · DAKAR</Text>
+      <Text style={s.label}>SÉLECTION SUR LA CARTE · ZONE PILOTE DAKAR CENTRE-OUEST</Text>
       <View style={s.choices}>
         <View style={s.coord}><Button title={mapPoint === 'pickup' ? 'Choisir le retrait ✓' : 'Point de retrait'} onPress={() => setMapPoint('pickup')} secondary={mapPoint !== 'pickup'} /></View>
         <View style={s.coord}><Button title={mapPoint === 'dropoff' ? 'Choisir la destination ✓' : 'Destination'} onPress={() => setMapPoint('dropoff')} secondary={mapPoint !== 'dropoff'} /></View>
@@ -356,7 +357,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
         {hasValidCoordinates(dLat, dLng) &&
           <Marker coordinate={{ latitude: parseCoordinate(dLat), longitude: parseCoordinate(dLng) }} title="Destination" pinColor="#E28B35" />}
       </MapView>
-      <Text style={s.help}>Touchez la carte pour placer le point sélectionné. Vous pouvez ensuite ajuster les coordonnées ou l’adresse ci-dessous.</Text>
+      <Text style={s.help}>Touchez la carte pour placer le point sélectionné. Le périmètre prévu du pilote couvre Dakar-Plateau, Grand-Dakar et Almadies ; la disponibilité effective dépend de l’activation de la zone. Vous pouvez ensuite ajuster les coordonnées ou l’adresse ci-dessous.</Text>
       <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
       <Button title="Utiliser ma position actuelle pour le retrait" onPress={() => useLocation('pickup')} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
