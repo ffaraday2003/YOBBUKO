@@ -33,7 +33,7 @@ async function getOrangeToken(clientId: string, clientSecret: string): Promise<s
   return data.access_token;
 }
 
-async function sendPinSms(reserveSmsSlot: () => Promise<{ data: unknown; error: unknown }>, phone: string, pin: string, reference: string) {
+async function sendPinSms(reserveSmsSlot: () => PromiseLike<{ data: unknown; error: unknown }>, phone: string, pin: string, reference: string) {
   const clientId = Deno.env.get("ORANGE_CLIENT_ID");
   const clientSecret = Deno.env.get("ORANGE_CLIENT_SECRET");
   const senderAddress = Deno.env.get("ORANGE_SMS_SENDER_ADDRESS");
