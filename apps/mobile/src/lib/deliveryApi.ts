@@ -1,0 +1,61 @@
+import * as Crypto from 'expo-crypto';
+import { supabase } from './supabase';
+import type { Delivery, Quote } from '../types';
+
+export type DeliveryInput = {
+  pickupLabel: string; dropoffLabel: string;
+  pickupLat: number; pickupLng: number; dropoffLat: number; dropoffLng: number;
+  parcelCategory: 'small_parcel' | 'document' | 'medium_parcel';
+  recipientName?: string; recipientPhone?: string; note?: string;
+};
+
+export async function requestQuote(input: DeliveryInput): Promise<Quote> {
+  const { data, error } = await supabase.rpc('quote_delivery', {
+    p_pickup_lat: input.pickupLat, p_pickup_lng: input.pickupLng,
+    p_dropoff_lat: input.dropoffLat, p_dropoff_lng: input.dropoffLng
+  });
+  if (error) throw error;
+  if (!data?.quote_id || typeof data.fare_xof !== 'number') throw new Error('Le serveur n’a pas renvoyé de devis valide.');
+  return data as Quote;
+}
+
+export async function createDelivery(input: DeliveryInput, quoteId: string) {
+  const { data, error } = await supabase.rpc('create_delivery_from_quote', {
+    p_quote_id: quoteId, p_pickup_label: input.pickupLabel, p_dropoff_label: input.dropoffLabel,
+    p_parcel_category: input.parcelCategory, p_recipient_name: input.recipientName || null,
+    p_recipient_phone: input.recipientPhone || null, p_customer_note: input.note || null
+  });
+  if (error) throw error;
+  if (!data?.delivery_id) throw new Error('La livraison n’a pas pu être créée.');
+  const { error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
+  return { ...data, dispatchWarning: dispatchError?.message ?? null };
+}
+
+export async function listCustomerDeliveries(customerId: string): Promise<Delivery[]> {
+  const { data, error } = await supabase.from('deliveries')
+    .select('id,public_reference,pickup_label,dropoff_label,parcel_category,quoted_fare_xof,status,created_at,rider_id,delivered_at')
+    .eq('customer_id', customerId).order('created_at', { ascending: false }).limit(30);
+  if (error) throw error;
+  return (data ?? []) as Delivery[];
+}
+
+export async function listRiderDeliveries(riderId: string): Promise<Delivery[]> {
+  const { data, error } = await supabase.from('deliveries')
+    .select('id,public_reference,pickup_label,dropoff_label,parcel_category,quoted_fare_xof,status,created_at,rider_id,delivered_at')
+    .eq('rider_id', riderId).in('status', ['assigned', 'accepted', 'picked_up'])
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Delivery[];
+}
+
+export async function issueDeliveryPin(deliveryId: string) {
+  const bytes = await Crypto.getRandomBytesAsync(4);
+  const value = (((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0) % 1000000;
+  const pin = String(value).padStart(6, '0');
+  const { data, error } = await supabase.functions.invoke('issue-delivery-pin', {
+    body: { delivery_id: deliveryId, delivery_pin: pin }
+  });
+  if (error) throw error;
+  if (!data?.ok) throw new Error(data?.error || 'Le code de remise n’a pas pu être émis.');
+  return data as { ok: boolean; delivery_pin: string; expires_in_minutes: number; sms_sent: boolean };
+}
