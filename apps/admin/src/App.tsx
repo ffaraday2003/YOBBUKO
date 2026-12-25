@@ -289,7 +289,7 @@ export default function App() {
           </section>
           <div className="readiness-list">
             {([
-              ['service_zone_configured', 'Périmètre de service Dakar configuré'],
+              ['service_zone_configured', 'Zone pilote Phase 1 Dakar Centre–Ouest configurée'],
               ['fare_rules_configured', 'Grille tarifaire active'],
               ['rider_onboarding_started', 'Candidatures livreurs reçues'],
               ['rider_available_for_dispatch', 'Livreur disponible pour le dispatch'],
