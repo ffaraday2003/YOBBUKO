@@ -237,7 +237,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   async function getQuote() {
     if (busy) return;
     if (!input.pickupLabel || !input.dropoffLabel) return setMessage('Renseignez les adresses de retrait et de destination.');
-    if (!pLat.trim() || !pLng.trim() || !dLat.trim() || !dLng.trim() || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
+    if (!pLat.trim() || !pLng.trim() || !dLat.trim() || !dLng.trim() || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Sélectionnez les deux points sur la carte ou utilisez les boutons de localisation, puis vérifiez les coordonnées GPS.');
     if (input.pickupLat < -90 || input.pickupLat > 90 || input.dropoffLat < -90 || input.dropoffLat > 90 || input.pickupLng < -180 || input.pickupLng > 180 || input.dropoffLng < -180 || input.dropoffLng > 180) return setMessage('Les coordonnées GPS sont invalides. Vérifiez les latitudes (-90 à 90) et longitudes (-180 à 180).');
     if (input.recipientPhone && !/^\+[1-9]\d{7,14}$/.test(input.recipientPhone)) return setMessage('Le téléphone du destinataire doit être au format international.');
     setBusy(true); setMessage('');
