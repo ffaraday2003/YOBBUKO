@@ -137,9 +137,14 @@ function CustomerHome({ profile }: { profile: Profile }) {
         if (target === 'pickup') setPickup(address);
         else setDropoff(address);
       }
-      setMessage(address
-        ? (target === 'pickup' ? 'Position et adresse du retrait renseignées. Vérifiez le repère.' : 'Position et adresse de destination renseignées. Vérifiez le repère.')
-        : (target === 'pickup' ? 'Position GPS renseignée pour le retrait. Ajoutez ou vérifiez le libellé de l’adresse.' : 'Position GPS renseignée pour la destination. Ajoutez ou vérifiez le libellé de l’adresse.'));
+      const pointName = target === 'pickup' ? 'retrait' : 'destination';
+      const baseMessage = address
+        ? 'Position et adresse du ' + pointName + ' renseignées. Vérifiez le repère.'
+        : 'Position GPS renseignée pour le ' + pointName + '. Ajoutez ou vérifiez le libellé de l’adresse.';
+      const accuracyWarning = pos.coords.accuracy != null && pos.coords.accuracy > 100
+        ? ' Précision GPS approximative (' + Math.round(pos.coords.accuracy) + ' m) : vérifiez le point sur la carte.'
+        : '';
+      setMessage(baseMessage + accuracyWarning);
     } catch (e) { setMessage(errText(e)); }
   }
   function previewPoint(lat: string, lng: string) {
