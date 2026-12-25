@@ -117,13 +117,15 @@ function CustomerHome({ profile }: { profile: Profile }) {
     return () => { void supabase.removeChannel(channel); };
   }, [profile.id]);
 
-  async function useLocation() {
+  async function useLocation(target: 'pickup' | 'dropoff' = 'pickup') {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) throw new Error('Autorisez la localisation pour renseigner le point de retrait.');
+      if (!permission.granted) throw new Error('Autorisez la localisation pour renseigner cette position.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setPLat(String(pos.coords.latitude)); setPLng(String(pos.coords.longitude));
-      setMessage('Position GPS renseignée pour le retrait. Vérifiez le libellé de l’adresse.');
+      if (target === 'pickup') { setPLat(String(pos.coords.latitude)); setPLng(String(pos.coords.longitude)); }
+      else { setDLat(String(pos.coords.latitude)); setDLng(String(pos.coords.longitude)); }
+      setQuote(null);
+      setMessage(target === 'pickup' ? 'Position GPS renseignée pour le retrait. Vérifiez le libellé de l’adresse.' : 'Position GPS renseignée pour la destination. Vérifiez le libellé de l’adresse.');
     } catch (e) { setMessage(errText(e)); }
   }
   const input = useMemo(() => ({
@@ -198,6 +200,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
       <Button title="Utiliser ma position actuelle pour le retrait" onPress={useLocation} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
       <Field label="ADRESSE DE DESTINATION" value={dropoff} onChangeText={v => { setDropoff(v); setQuote(null); }} placeholder="Ex. Mermoz, près de la pharmacie" />
+      <Button title="Utiliser ma position actuelle pour la destination" onPress={() => useLocation('dropoff')} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE DESTINATION" value={dLat} onChangeText={v => { setDLat(v); setQuote(null); }} placeholder="14.7060" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE DESTINATION" value={dLng} onChangeText={v => { setDLng(v); setQuote(null); }} placeholder="-17.4750" keyboardType="decimal-pad" /></View></View>
       <Text style={s.label}>TYPE DE COLIS</Text>
       <View style={s.choices}>{([{ key: 'small_parcel', label: 'Petit colis' }, { key: 'document', label: 'Document' }, { key: 'medium_parcel', label: 'Colis moyen' }] as const).map(x => <TouchableOpacity key={x.key} onPress={() => { setCategory(x.key); setQuote(null); }} style={[s.choice, category === x.key && s.choiceOn]}><Text style={[s.choiceText, category === x.key && s.choiceTextOn]}>{x.label}</Text></TouchableOpacity>)}</View>
