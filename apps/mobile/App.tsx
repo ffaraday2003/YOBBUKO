@@ -122,10 +122,24 @@ function CustomerHome({ profile }: { profile: Profile }) {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error('Autorisez la localisation pour renseigner cette position.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      if (target === 'pickup') { setPLat(String(pos.coords.latitude)); setPLng(String(pos.coords.longitude)); }
-      else { setDLat(String(pos.coords.latitude)); setDLng(String(pos.coords.longitude)); }
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      if (target === 'pickup') { setPLat(String(lat)); setPLng(String(lng)); }
+      else { setDLat(String(lat)); setDLng(String(lng)); }
       setQuote(null);
-      setMessage(target === 'pickup' ? 'Position GPS renseignée pour le retrait. Vérifiez le libellé de l’adresse.' : 'Position GPS renseignée pour la destination. Vérifiez le libellé de l’adresse.');
+      let address = '';
+      try {
+        const places = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+        const place = places[0];
+        if (place) address = [place.name, place.street, place.district, place.city].filter((part, index, all) => Boolean(part) && all.indexOf(part) === index).join(', ');
+      } catch { /* Coordinates remain usable if reverse geocoding is unavailable. */ }
+      if (address) {
+        if (target === 'pickup') setPickup(address);
+        else setDropoff(address);
+      }
+      setMessage(address
+        ? (target === 'pickup' ? 'Position et adresse du retrait renseignées. Vérifiez le repère.' : 'Position et adresse de destination renseignées. Vérifiez le repère.')
+        : (target === 'pickup' ? 'Position GPS renseignée pour le retrait. Ajoutez ou vérifiez le libellé de l’adresse.' : 'Position GPS renseignée pour la destination. Ajoutez ou vérifiez le libellé de l’adresse.'));
     } catch (e) { setMessage(errText(e)); }
   }
   const input = useMemo(() => ({
