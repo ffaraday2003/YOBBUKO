@@ -293,11 +293,16 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     Location.watchPositionAsync(
       { accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 50 },
       position => {
+        // A location callback can already be queued when the rider goes offline.
+        // Do not send stale updates after this effect has been cleaned up.
+        if (!active) return;
         void supabase.rpc('update_rider_location', {
           p_lat: position.coords.latitude,
           p_lng: position.coords.longitude
         }).then(({ error }) => {
           if (error && active) setMessage('Mise à jour GPS impossible : ' + errText(error));
+        }).catch(error => {
+          if (active) setMessage('Mise à jour GPS impossible : ' + errText(error));
         });
       }
     ).then(next => {
