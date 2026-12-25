@@ -22,7 +22,7 @@ Expo / React Native application shared by iOS and Android.
 Never put a Supabase service-role key, Orange API secret, or SMS hook secret in the mobile application.
 
 ## Known MVP boundaries
-- Pickup and destination can both use device GPS with best-effort reverse geocoding into readable address labels; customers can preview either coordinate in Google Maps. A tappable map-pin picker and provider-backed address search are not yet implemented.
+- Pickup and destination can be selected by tapping the interactive Dakar map. Separate markers, best-effort reverse geocoded address suggestions, device-GPS shortcuts and editable coordinates are available. Provider-backed autocomplete and turn-by-turn routing are not implemented.
 - GPS updates are foreground-only in this iteration; background rider tracking and push notifications are not implemented.
 - Payment methods are not enabled until merchant credentials, webhooks and reconciliation are fully verified.
 - Rider onboarding creates a rider application; document upload and operations approval remain an operations workflow.
