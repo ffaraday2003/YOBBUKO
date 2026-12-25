@@ -20,6 +20,8 @@ Expo / React Native application shared by iOS and Android.
 6. Run \`npm run typecheck\`, then \`npm start\` and scan the Expo Go QR code.
 7. For device builds, install the EAS CLI and authenticate with the Expo account that owns this app. Run \`eas build --profile preview --platform android\` for an installable test APK; use \`eas build --profile production --platform android\` for the Play Store AAB.
 
+For native Android maps, set GOOGLE_MAPS_API_KEY in the local build environment or EAS environment. app.config.ts adds it to the Android native configuration only when supplied. Do not store a real key in Git.
+
 Never put a Supabase service-role key, Orange API secret, or SMS hook secret in the mobile application.
 
 ## Known MVP boundaries
