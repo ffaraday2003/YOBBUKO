@@ -232,9 +232,9 @@ function CustomerHome({ profile }: { profile: Profile }) {
   async function makePin(id: string) {
     setBusy(true); setMessage('');
     try {
-      const result = await issueDeliveryPin(id);
+      const result = await issueDeliveryPin(id, pins[id]);
       setPins(old => ({ ...old, [id]: result.delivery_pin }));
-      setMessage(result.sms_sent ? 'Code envoyé par SMS. Ne le communiquez au livreur qu’au moment de la remise.' : 'Code créé, mais le SMS n’a pas été envoyé. Communiquez-le au livreur uniquement au moment de la remise.');
+      setMessage(result.sms_sent ? 'Code envoyé par SMS. Ne le communiquez au livreur qu’au moment de la remise.' : 'Code créé ou conservé, mais le SMS n’a pas été envoyé. Réessayez avec le même code avant de le communiquer au livreur.');
     } catch (e) { setMessage(errText(e)); }
     finally { setBusy(false); }
   }
