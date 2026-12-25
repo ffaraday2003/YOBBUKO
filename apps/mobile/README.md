@@ -6,9 +6,10 @@ Expo / React Native application shared by iOS and Android.
 - Supabase phone OTP authentication and session persistence.
 - Customer delivery quote using the server-side \`quote_delivery\` RPC.
 - Delivery creation using \`create_delivery_from_quote\`, then dispatch through the deployed \`dispatch-delivery\` Edge Function.
-- Customer delivery history and Realtime refresh.
+- Customer delivery history, Realtime refresh, pending-order cancellation and dispatch retry.
+- Fresh rider location tracking for the customer's active delivery; stale locations are not shown as live.
 - Six-digit delivery PIN issuance through the deployed \`issue-delivery-pin\` Edge Function.
-- Rider application, approval state, availability, GPS update, assigned delivery acceptance, pickup and PIN-verified completion.
+- Rider application, approval state, availability, foreground GPS updates, offer acceptance/rejection, pickup and PIN-verified completion.
 
 ## Setup
 1. Install Node.js 20.19.4 or newer.
