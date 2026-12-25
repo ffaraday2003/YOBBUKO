@@ -10,7 +10,7 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Repository map
 - `apps/mobile/`: shared customer/rider mobile MVP.
 - `apps/admin/`: internal operations console.
-- `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [pilot scorecard template](docs/PILOT_SCORECARD_TEMPLATE.md), [Dakar boundary source and validation protocol](docs/DAKAR_BOUNDARY_DATA_SOURCE_AND_VALIDATION.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md).
+- `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [pilot scorecard template](docs/PILOT_SCORECARD_TEMPLATE.md), [Dakar boundary source and validation protocol](docs/DAKAR_BOUNDARY_DATA_SOURCE_AND_VALIDATION.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md), [Security Advisor disposition](docs/SUPABASE_SECURITY_ADVISOR_DISPOSITION_2026-12-25.md).
 - `supabase/migrations/`: ordered SQL foundation and hardening migrations.
 - `supabase/tests/`: pgTAP database security-contract tests.
 - `supabase/functions/`: Edge Function source and environment-variable template.
