@@ -135,16 +135,20 @@ export default function App() {
         return;
       }
       setLoading(true);
-      void loadProfile(next.user.id).then(nextProfile => {
-        if (!alive || generation !== authGeneration.current) return;
-        setProfile(nextProfile);
-      }).catch(e => {
-        if (!alive || generation !== authGeneration.current) return;
-        setProfile(null);
-        setMessage(errorMessage(e));
-      }).finally(() => {
-        if (alive && generation === authGeneration.current) setLoading(false);
-      });
+      // Defer Supabase queries until after the auth callback returns. Calling
+      // Supabase APIs inside onAuthStateChange can contend with its auth lock.
+      window.setTimeout(() => {
+        void loadProfile(next.user.id).then(nextProfile => {
+          if (!alive || generation !== authGeneration.current) return;
+          setProfile(nextProfile);
+        }).catch(e => {
+          if (!alive || generation !== authGeneration.current) return;
+          setProfile(null);
+          setMessage(errorMessage(e));
+        }).finally(() => {
+          if (alive && generation === authGeneration.current) setLoading(false);
+        });
+      }, 0);
     });
     return () => {
       alive = false;
