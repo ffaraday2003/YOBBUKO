@@ -264,9 +264,11 @@ function CustomerHome({ profile }: { profile: Profile }) {
     // Creation is committed before refreshing the history. Never present a
     // refresh failure as a failed order, which could prompt a duplicate request.
     setQuote(null);
-    setMessage(created.dispatchWarning
-      ? 'Demande créée. Aucun livreur n’a encore été confirmé. Relancez la recherche depuis « Mes livraisons ».'
-      : 'Demande créée. Recherche d’un livreur en cours.');
+    setMessage(created.reused
+      ? 'Cette demande était déjà enregistrée. Son statut a été récupéré sans créer de doublon.'
+      : created.dispatchWarning
+        ? 'Demande créée. Aucun livreur n’a encore été confirmé. Relancez la recherche depuis « Mes livraisons ».'
+        : 'Demande créée. Recherche d’un livreur en cours.');
     try {
       await refresh();
     } catch {
