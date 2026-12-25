@@ -305,14 +305,20 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const refreshSequence = useRef(0);
 
   async function refresh() {
+    const request = ++refreshSequence.current;
     const [rr, dd] = await Promise.all([
       supabase.from('rider_profiles').select('is_approved,is_available,vehicle_type').eq('user_id', profile.id).maybeSingle(),
       listRiderDeliveries(profile.id)
     ]);
     if (rr.error) throw rr.error;
-    setRider(rr.data); setOrders(dd);
+    // Ignore older snapshots if a realtime event triggered a newer refresh.
+    if (request === refreshSequence.current) {
+      setRider(rr.data);
+      setOrders(dd);
+    }
   }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
