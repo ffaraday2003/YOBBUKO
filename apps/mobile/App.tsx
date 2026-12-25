@@ -177,6 +177,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   }), [pickup, dropoff, pLat, pLng, dLat, dLng, category, recipient, recipientPhone, note]);
 
   async function getQuote() {
+    if (busy) return;
     if (!input.pickupLabel || !input.dropoffLabel) return setMessage('Renseignez les adresses de retrait et de destination.');
     if (!pLat.trim() || !pLng.trim() || !dLat.trim() || !dLng.trim() || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
     if (input.pickupLat < -90 || input.pickupLat > 90 || input.dropoffLat < -90 || input.dropoffLat > 90 || input.pickupLng < -180 || input.pickupLng > 180 || input.dropoffLng < -180 || input.dropoffLng > 180) return setMessage('Les coordonnées GPS sont invalides. Vérifiez les latitudes (-90 à 90) et longitudes (-180 à 180).');
@@ -187,7 +188,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
     finally { setBusy(false); }
   }
   async function submit() {
-    if (!quote) return;
+    if (busy || !quote) return;
     if (!Number.isFinite(Date.parse(quote.expires_at)) || Date.parse(quote.expires_at) <= Date.now()) {
       setQuote(null);
       setMessage('Ce devis a expiré. Recalculez le prix avant de confirmer la livraison.');
@@ -229,6 +230,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   }
 
   async function retryDispatch(id: string) {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       const result = await retryDeliveryDispatch(id);
@@ -239,6 +241,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
   }
 
   async function makePin(id: string) {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       const result = await issueDeliveryPin(id, pins[id]);
