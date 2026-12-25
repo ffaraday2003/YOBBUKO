@@ -33,3 +33,9 @@ Supabase inspection flagged \`public.spatial_ref_sys\` because RLS is disabled. 
   This preserves read access while RLS denies writes unless separate write policies are created. Confirm PostGIS behavior and extension ownership before applying.
 - \`public.delivery_sms_notifications\` and \`public.orange_sms_rate_limit\` have RLS enabled and no policies; inspection shows table grants only to \`postgres\` and \`service_role\`, which is appropriate for backend-only access.
 - The security advisor also reports extension functions marked SECURITY DEFINER. The app's delivery RPCs are expected to be privileged operations, but each must continue to validate \`auth.uid()\`, ownership, role, delivery assignment and state transitions. Do not grant these RPCs to \`anon\`.
+
+
+## Customer map selection
+- The mobile app includes interactive Dakar map selection for pickup and destination using `react-native-maps` 1.20.1, aligned with Expo SDK 54.
+- Map taps set the selected point's GPS coordinates and request a reverse-geocoded address suggestion; customers can edit labels and coordinates before requesting a server quote.
+- Expo Go supports development testing. Android production builds require a Google Maps SDK key to be supplied through the build configuration; do not commit API keys to the repository.
