@@ -12,7 +12,7 @@ Use a Supabase staging project and test accounts only. Do not create real custom
 1. Install the preview build or run Expo Go from \`apps/mobile\`.
 2. Sign in with the customer phone number and verify the SMS OTP.
 3. Confirm the profile loads and customer screen is displayed.
-4. Enter pickup/dropoff labels and valid GPS coordinates inside an active service zone.
+4. Use device GPS for pickup and destination; verify reverse-geocoded labels, edit them if needed, and preview both points in the map app. Also test manually entered coordinates inside an active service zone.
 5. Request a quote; confirm fare and distance come from Supabase.
 6. Create a delivery and confirm it appears in history.
 7. If no rider is available, retry dispatch from the pending delivery card.
