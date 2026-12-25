@@ -41,9 +41,7 @@ Security Advisor lists 11 application RPCs executable by `authenticated`:
 - `set_rider_availability(boolean)`
 - `update_rider_location(double precision,double precision)`
 
-These are intentional customer/rider application entry points, not a blanket grant to mutate tables. The application contract tests assert the intended authenticated access and direct table-write restrictions. Their `SECURITY DEFINER` bodies must continue to enforce `auth.uid()`, ownership/assignment, state transitions, validation and fixed `search_path`. Do not revoke these as a blanket response to the Advisor warning; doing so would break the customer/rider app. Re-audit their bodies whenever they change.
-
-The Advisor output also includes service-role-only operational RPCs in its authenticated warning category only if its finding list changes; verify their grants independently rather than relying on warning counts.
+These are intentional customer/rider application entry points, not a blanket grant to mutate tables. A read-only catalog and function-definition audit confirmed that all 11 listed application RPCs have a function-level `search_path` setting (either empty, with schema-qualified object references, or explicitly `public, extensions`). The reviewed bodies check `auth.uid()` and enforce caller identity/ownership, rider assignment, quote ownership/expiry, or lifecycle state as applicable. `confirm_delivery_dropoff` additionally checks the assigned rider, PIN format, expiry and attempt limit. The two operational functions `assign_nearest_rider(uuid)` and `admin_set_rider_approval(uuid,boolean)` are not executable by anon or authenticated; the latter also checks `auth.role() = service_role`. These controls must remain covered by regression tests and code review. Do not revoke the 11 customer/rider RPCs as a blanket response to the Advisor warning; doing so would break the app. Re-audit their bodies whenever they change.
 
 ## Informational RLS-without-policy findings
 
