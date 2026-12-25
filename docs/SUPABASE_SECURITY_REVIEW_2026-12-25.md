@@ -9,6 +9,7 @@ The live database has received additional hardening migrations and the notificat
 ## Applied database hardening
 
 - Set an empty, fixed `search_path` on 16 application SECURITY DEFINER functions that do not need implicit PostGIS resolution.
+- Revoked `PUBLIC`, `anon` and `authenticated` execution on the unused legacy `activate_rider_with_location` RPC. The current mobile client uses the separate `set_rider_availability` and `update_rider_location` operations; a live privilege check confirms the legacy RPC is no longer executable by client roles.
 - Set `search_path = public, extensions` on the four spatial RPCs: `assign_nearest_rider`, `get_delivery_tracking`, `quote_delivery`, and `update_rider_location`. Client roles have no CREATE privilege on either schema, preventing object shadowing by those roles.
 - Enabled `pg_net` in the `extensions` schema.
 - Added a private worker-token hash table and a SECURITY DEFINER verification RPC. The raw random token is stored in Supabase Vault; the hash table is not readable by client roles. Only `service_role` can execute the verification RPC.
@@ -42,7 +43,7 @@ The remaining PostGIS findings are not fixed yet.
 
 ## SECURITY DEFINER RPC findings
 
-The advisor still reports authenticated execution of 12 customer/rider application RPCs. These are intentionally used as the authenticated API boundary and are not safe to blanket-revoke without breaking customer/rider workflows. The inspected functions apply caller identity, ownership, role or delivery-state checks. Keep reviewing them as code changes; the advisor warning alone is not proof of an exploit.
+The advisor still reports authenticated execution of the active customer/rider application RPCs. These are intentionally used as the authenticated API boundary and are not safe to blanket-revoke without breaking customer/rider workflows. The inspected functions apply caller identity, ownership, role or delivery-state checks. The unused legacy `activate_rider_with_location` RPC has been removed from client execution privileges. Keep reviewing the active RPCs as code changes; the advisor warning alone is not proof of an exploit.
 
 The three PostGIS `st_estimatedextent` overloads are extension-owned and their warnings remain until PostGIS is moved out of `public`.
 
