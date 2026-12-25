@@ -300,13 +300,15 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   useEffect(() => {
     if (!rider?.is_available) return;
     let active = true;
+    let uploadingLocation = false;
     let subscription: Location.LocationSubscription | null = null;
     Location.watchPositionAsync(
       { accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 50 },
       position => {
         // A location callback can already be queued when the rider goes offline.
-        // Do not send stale updates after this effect has been cleaned up.
-        if (!active) return;
+        // Avoid overlapping writes if the mobile network is slower than GPS callbacks.
+        if (!active || uploadingLocation) return;
+        uploadingLocation = true;
         void Promise.resolve(supabase.rpc('update_rider_location', {
           p_lat: position.coords.latitude,
           p_lng: position.coords.longitude
@@ -314,6 +316,8 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
           if (error && active) setMessage('Mise à jour GPS impossible : ' + errText(error));
         }).catch(error => {
           if (active) setMessage('Mise à jour GPS impossible : ' + errText(error));
+        }).finally(() => {
+          uploadingLocation = false;
         });
       }
     ).then(next => {
