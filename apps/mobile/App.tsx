@@ -232,7 +232,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
     <View style={s.top}><View><Text style={s.eyebrow}>ESPACE CLIENT</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
     <Card title="Nouvelle livraison">
       <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
-      <Button title="Utiliser ma position actuelle pour le retrait" onPress={useLocation} secondary />
+      <Button title="Utiliser ma position actuelle pour le retrait" onPress={() => useLocation('pickup')} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
       <Button title="Vérifier le point de retrait sur la carte" onPress={() => previewPoint(pLat, pLng)} secondary />
       <Field label="ADRESSE DE DESTINATION" value={dropoff} onChangeText={v => { setDropoff(v); setQuote(null); }} placeholder="Ex. Mermoz, près de la pharmacie" />
