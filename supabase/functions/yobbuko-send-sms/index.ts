@@ -39,7 +39,7 @@ async function getOrangeToken(clientId: string, clientSecret: string, forceRefre
   }
   cachedToken = data.access_token;
   tokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000;
-  return cachedToken;
+  return data.access_token;
 }
 
 Deno.serve(async (req: Request) => {
