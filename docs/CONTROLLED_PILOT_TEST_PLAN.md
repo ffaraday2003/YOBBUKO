@@ -37,6 +37,14 @@ Status: prepared for internal QA; not evidence that the tests have been executed
 10. Enter an incorrect delivery PIN and verify the delivery remains incomplete and attempt limits are enforced.
 11. Enter the correct PIN; verify delivery completion and rider availability restoration.
 
+## Phase 1 fare and service-zone regression checks
+
+- Run `supabase/tests/delivery_quote_contract_test.sql` in the disposable local Supabase test database.
+- Confirm the 1–5 km minimum, 8 km, 10 km, 15 km and 20 km example prices match the Phase 1 tariff document.
+- Confirm the 15% platform commission and 85% rider share before incentives.
+- Confirm a point inside the zone and a point exactly on the boundary are covered, while a point outside is rejected.
+- These are deterministic formula and spatial-semantics tests; they do not prove the production commune polygon is accurate. Validate the official boundary geometry separately before activating a live zone.
+
 ## Dispatch and concurrency
 
 - Trigger two dispatch requests for the same pending delivery concurrently. Only one rider assignment may win.
