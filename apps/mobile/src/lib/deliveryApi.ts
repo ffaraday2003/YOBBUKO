@@ -35,13 +35,6 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
   });
   if (error) throw error;
   if (!data?.delivery_id) throw new Error('La livraison n’a pas pu être créée.');
-  if (data.reused === true) {
-    return {
-      ...data,
-      reused: true,
-      dispatchWarning: 'Cette demande avait déjà été enregistrée. Son statut a été récupéré sans créer une seconde livraison.'
-    };
-  }
   // The delivery is already committed at this point. A dispatch network failure
   // must be reported as a warning, not as a failed creation that invites resubmission.
   let dispatchWarning: string | null = null;
@@ -53,7 +46,7 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
   } catch (dispatchError) {
     dispatchWarning = dispatchError instanceof Error ? dispatchError.message : 'La recherche d’un livreur n’a pas pu être confirmée. Réessayez depuis votre historique.';
   }
-  return { ...data, dispatchWarning };
+  return { ...data, reused: data.reused === true, dispatchWarning };
 }
 
 export async function retryDeliveryDispatch(deliveryId: string) {
