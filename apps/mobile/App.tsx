@@ -257,12 +257,25 @@ function CustomerHome({ profile }: { profile: Profile }) {
   async function retryDispatch(id: string) {
     if (busy) return;
     setBusy(true); setMessage('');
+    let result: Awaited<ReturnType<typeof retryDeliveryDispatch>>;
     try {
-      const result = await retryDeliveryDispatch(id);
-      setMessage(result.assigned ? 'Un livreur a été proposé. En attente de son acceptation.' : 'Aucun livreur disponible pour le moment. Vous pourrez relancer la recherche.');
+      result = await retryDeliveryDispatch(id);
+    } catch (e) {
+      setMessage(errText(e));
+      setBusy(false);
+      return;
+    }
+    // Dispatch may have succeeded even if the subsequent history refresh fails.
+    setMessage(result.assigned
+      ? 'Un livreur a été proposé. En attente de son acceptation.'
+      : 'Aucun livreur disponible pour le moment. Vous pourrez relancer la recherche.');
+    try {
       await refresh();
-    } catch (e) { setMessage(errText(e)); }
-    finally { setBusy(false); }
+    } catch {
+      setMessage(current => current + ' Actualisez « Mes livraisons » pour voir le dernier statut.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function makePin(id: string) {
