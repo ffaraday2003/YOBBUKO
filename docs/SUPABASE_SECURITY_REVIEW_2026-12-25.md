@@ -38,3 +38,22 @@ If client-side metadata reads are genuinely required, use a SELECT-only policy a
 6. Keep service-role keys server-side only.
 
 This document records observed findings and proposed actions. No live database changes were made as part of this review.
+
+## Follow-up function authorization review
+
+A live catalog inspection of the 12 application SECURITY DEFINER RPCs listed by the advisor confirmed:
+
+- All 12 deny EXECUTE to \`anon\` and grant EXECUTE to \`authenticated\`.
+- All 12 application functions explicitly obtain \`auth.uid()\` and enforce identity, ownership or rider-role checks before changing or returning delivery data.
+- \`get_delivery_tracking\` limits access to the delivery's customer or assigned rider and suppresses rider coordinates older than two minutes.
+- \`confirm_delivery_dropoff\` checks that the caller is the assigned rider, requires a valid unexpired PIN, and caps failed attempts at five.
+- \`create_delivery_from_quote\` binds the quote to the authenticated customer and rejects used or expired quotes.
+- The inspected functions use fixed search paths. Most use \`public\`; two use an empty search path and schema-qualified objects. The PostGIS dropoff function uses \`public, extensions\`.
+
+The \`anon\` and \`authenticated\` roles do not have CREATE privilege on either \`public\` or \`extensions\`, reducing the risk of object-shadowing by those client roles.
+
+These checks reduce concern that the advisor's authenticated SECURITY DEFINER warnings are automatically exploitable, but they are not a full penetration test. Continue to review every privileged RPC, admin RPC and Edge Function, including all nested function calls and table grants. Do not blanket-revoke authenticated EXECUTE: the app intentionally uses these RPCs as its authenticated API.
+
+## Mobile input safety fix
+
+The customer app now clears an existing quote whenever coordinates or order details are edited, preventing a quote for old coordinates from being submitted with newly edited address labels or recipient information. It also validates latitude and longitude ranges before requesting a new quote. OTP network failures now restore the login button instead of leaving the form in a busy state.
