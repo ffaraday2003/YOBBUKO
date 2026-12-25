@@ -30,13 +30,19 @@ select ok(
 select ok(
   not exists (
     select 1
-    from information_schema.table_privileges p
-    where p.table_schema = 'public'
-      and p.table_name <> 'spatial_ref_sys'
-      and p.grantee in ('anon', 'authenticated')
-      and p.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+    from pg_catalog.pg_tables t
+    where t.schemaname = 'public'
+      and t.tablename <> 'spatial_ref_sys'
+      and (
+        has_table_privilege('anon', format('%I.%I', t.schemaname, t.tablename), 'INSERT')
+        or has_table_privilege('anon', format('%I.%I', t.schemaname, t.tablename), 'UPDATE')
+        or has_table_privilege('anon', format('%I.%I', t.schemaname, t.tablename), 'DELETE')
+        or has_table_privilege('authenticated', format('%I.%I', t.schemaname, t.tablename), 'INSERT')
+        or has_table_privilege('authenticated', format('%I.%I', t.schemaname, t.tablename), 'UPDATE')
+        or has_table_privilege('authenticated', format('%I.%I', t.schemaname, t.tablename), 'DELETE')
+      )
   ),
-  'client roles have no direct write grants on application tables'
+  'client roles have no direct or inherited write grants on application tables'
 );
 
 select ok(
