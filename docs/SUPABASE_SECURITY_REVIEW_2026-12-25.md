@@ -56,7 +56,7 @@ The authorized worker request currently returns HTTP 503 because these Edge Func
 - `ORANGE_CLIENT_SECRET`
 - `ORANGE_SMS_SENDER_ADDRESS` (expected value: `tel:+2210000`)
 
-Set these values in Supabase Dashboard → Edge Functions → Secrets. Do not put provider credentials in GitHub or chat. `ORANGE_SMS_SENDER_NAME` is optional and, if used, must meet Orange's sender-name format/approval requirements.
+Set these values in Supabase Dashboard → Edge Functions → Secrets. The separate `yobbuko-send-sms` OTP webhook also requires `SEND_SMS_HOOK_SECRET`; its presence in the live runtime has not yet been verified. The admin `platform-readiness` function checks this secret as part of `orange_sms_configured`. Do not put provider credentials or webhook secrets in GitHub or chat. `ORANGE_SMS_SENDER_NAME` is optional and, if used, must meet Orange's sender-name format/approval requirements.
 
 Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The expected no-credentials response is now HTTP 200 with `ok: false`; this does not mean SMS is operational. The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
 
