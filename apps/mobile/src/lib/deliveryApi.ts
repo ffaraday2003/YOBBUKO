@@ -89,7 +89,7 @@ export async function issueDeliveryPin(deliveryId: string, existingPin?: string)
   if (error) throw error;
   if (!data?.ok) throw new Error(data?.error || 'Le code de remise n’a pas pu être émis.');
   if (
-    typeof data.delivery_pin !== 'string' || !/^\\d{6}$/.test(data.delivery_pin) ||
+    typeof data.delivery_pin !== 'string' || !/^\d{6}$/.test(data.delivery_pin) ||
     data.delivery_pin !== pin ||
     typeof data.expires_in_minutes !== 'number' || !Number.isFinite(data.expires_in_minutes) || data.expires_in_minutes <= 0 ||
     typeof data.sms_sent !== 'boolean'
