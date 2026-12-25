@@ -20,7 +20,7 @@ select ok(
   (select count(*) = 15
    from pg_catalog.pg_tables t
    join pg_catalog.pg_class c on c.relname = t.tablename
-   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+   join pg_catalog.pg_namespace n on n.oid = c.relnamespace and n.nspname = t.schemaname
    where t.schemaname = 'public'
      and t.tablename <> 'spatial_ref_sys'
      and c.relrowsecurity),
