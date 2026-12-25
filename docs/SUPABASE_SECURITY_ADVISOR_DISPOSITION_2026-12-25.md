@@ -55,9 +55,11 @@ Live catalog inspection confirmed all three findings have RLS enabled and zero p
 
 The private schema has authenticated USAGE, but the secret table itself has no anon/authenticated table privileges; the service worker secret is not readable through the observed table ACL. The two public notification/rate-limit tables are service-role-only. These RLS-without-policy notices are expected deny-by-default hardening for these tables; do not add permissive client policies merely to silence the linter.
 
-## Additional extension schema note
+## Additional extension schema note: pg_net 0.20.4
 
-Read-only catalog checks found the `net` schema has USAGE for anon/authenticated and its extension-owned `http_request_queue` and `_http_response` tables carry PUBLIC ACLs. The PostgREST exposed-schema configuration was not verifiable through the available SQL session. The Advisor did not report these tables as exposed RLS findings. Do not assume they are reachable through the REST API, and do not change extension-owned grants without confirming Supabase's supported configuration. Ask Support to confirm that `net` is not in the exposed API schema list and that its extension ACLs are appropriate.
+Read-only catalog checks found `pg_net` 0.20.4 installed in `extensions`. The `net` schema grants USAGE to `anon` and `authenticated`; `net.http_request_queue` and `net._http_response` have RLS disabled and PUBLIC table ACLs (`arwdm`). The PostgREST exposed-schema configuration was not verifiable through the available SQL session, so REST reachability is unconfirmed. The Advisor did not report these tables as exposed RLS findings.
+
+Supabase's December 2026 changelog says pg_net 1.0.0 removes PUBLIC access to the `net` schema and enables RLS on its tables. The current 0.20.4 ACLs therefore merit a provider-supported upgrade and grants review. Do not independently upgrade or alter extension-owned grants until Supabase confirms compatibility with the project's hooks and the safe migration path. Request confirmation that `net` is not exposed through PostgREST and ask Support to assess upgrade to pg_net 1.0.0 or later. Ask Support to confirm that `net` is not in the exposed API schema list and that its extension ACLs are appropriate.
 
 ## Required follow-up
 
