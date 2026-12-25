@@ -48,7 +48,7 @@ The mobile customer/rider MVP and responsive operations console are implemented 
 
 The mobile app includes pickup/drop-off map selection and reverse geocoding, server-side quoting, delivery creation, order history, cancellation, dispatch retry, rider onboarding, availability, foreground GPS, offer handling, pickup and PIN-verified completion. The operations console includes admin OTP login, delivery overview, rider review, nearest-rider assignment and an audit log.
 
-The connected Supabase project has deployed Auth/SMS, dispatch, delivery PIN, notification and admin Edge Functions. Actual OTP and notification SMS are not verified until Orange provider credentials, sender approval and account readiness are configured. PostGIS remains in the public schema pending a non-destructive Supabase Support relocation. See the security review and pilot plan for release gates.
+The connected Supabase project has deployed Auth/SMS, dispatch, delivery PIN, notification and admin Edge Functions. The protected `platform-readiness` endpoint now requires exactly one active service zone and exactly one current fare rule for Phase 1, avoiding a false-ready result if overlapping or duplicate active configuration is introduced. Actual OTP and notification SMS are not verified until Orange provider credentials, sender approval and account readiness are configured. PostGIS remains in the public schema pending a non-destructive Supabase Support relocation. See the security review and pilot plan for release gates.
 
 ## Known MVP limitations
 - Foreground GPS only; background tracking and push notifications are not implemented.
