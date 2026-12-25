@@ -188,7 +188,16 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); }
+  async function signOut() {
+    setMessage('');
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      // The auth-state listener clears the dashboard after a confirmed sign-out.
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }
 
   if (!configured) return <div className="login-wrap"><div className="login-card"><Brand /><h1>Configuration requise</h1><p className="muted">Créez apps/admin/.env à partir de .env.example et renseignez la clé publishable Supabase.</p></div></div>;
   if (loading) return <div className="login-wrap"><div className="loader">Chargement de YOBBUKO…</div></div>;
