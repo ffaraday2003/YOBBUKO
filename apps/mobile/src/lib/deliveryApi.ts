@@ -33,7 +33,8 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
   try {
     const { data: dispatchData, error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
     if (dispatchError) dispatchWarning = dispatchError.message;
-    else if (dispatchData?.assigned === false) dispatchWarning = dispatchData?.message || 'Aucun livreur disponible pour le moment.';
+    else if (typeof dispatchData?.assigned !== 'boolean') dispatchWarning = 'La réponse du service de dispatch est invalide. Vérifiez le statut depuis votre historique.';
+    else if (dispatchData.assigned === false) dispatchWarning = dispatchData?.message || 'Aucun livreur disponible pour le moment.';
   } catch (dispatchError) {
     dispatchWarning = dispatchError instanceof Error ? dispatchError.message : 'La recherche d’un livreur n’a pas pu être confirmée. Réessayez depuis votre historique.';
   }
@@ -43,6 +44,9 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
 export async function retryDeliveryDispatch(deliveryId: string) {
   const { data, error } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: deliveryId } });
   if (error) throw error;
+  if (!data || typeof data.assigned !== 'boolean' || typeof data.status !== 'string') {
+    throw new Error('Le service de recherche de livreur a renvoyé une réponse invalide. Actualisez votre historique avant de réessayer.');
+  }
   return data as { ok: boolean; assigned: boolean; status: string; message?: string };
 }
 
