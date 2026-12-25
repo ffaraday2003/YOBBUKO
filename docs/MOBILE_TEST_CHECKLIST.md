@@ -12,7 +12,7 @@ Use a Supabase staging project and test accounts only. Do not create real custom
 1. Install the preview build or run Expo Go from \`apps/mobile\`.
 2. Sign in with the customer phone number and verify the SMS OTP.
 3. Confirm the profile loads and customer screen is displayed.
-4. Use device GPS for pickup and destination; verify reverse-geocoded labels, edit them if needed, and preview both points in the map app. Also test manually entered coordinates inside an active service zone.
+4. Select pickup and destination by tapping the interactive Dakar map; confirm separate markers and reverse-geocoded address suggestions. Edit the labels or GPS coordinates, and also test the device-GPS buttons and manual coordinate fallback.
 5. Request a quote; confirm fare and distance come from Supabase.
 6. Create a delivery and confirm it appears in history.
 7. If no rider is available, retry dispatch from the pending delivery card.
@@ -43,7 +43,7 @@ Use a Supabase staging project and test accounts only. Do not create real custom
 - OTP delivery and Orange sender approval confirmation.
 - RLS and privileged RPC tests with separate customer, rider and admin identities.
 - Stale GPS behavior, location consent, retention and privacy review.
-- Map/geocoding provider selection and destination pin UX.
+- Android/iOS physical-device map rendering, reverse geocoding, destination pin UX and production Google Maps SDK key configuration for Android store builds.
 - Payment provider sandbox, idempotent webhooks and reconciliation.
 - Rider document collection/review, support and incident workflows.
 - Insurance, regulatory and operational sign-off before public launch.
