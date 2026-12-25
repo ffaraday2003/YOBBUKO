@@ -386,6 +386,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     }
   }
   async function availability() {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       if (!rider?.is_available) {
