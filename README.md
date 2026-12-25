@@ -10,7 +10,7 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Repository map
 - \`apps/mobile/\`: shared customer/rider mobile MVP.
 - \`apps/admin/\`: internal operations console MVP.
-- \`docs/\`: product, implementation, security and engineering notes.
+- `docs/`: product, implementation, engineering, [pilot test checklist](docs/MOBILE_TEST_CHECKLIST.md) and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md).
 - \`supabase/migrations/\`: ordered SQL foundation and hardening migrations.
 - \`api/\`: OpenAPI contract.
 
