@@ -5,6 +5,8 @@ on:
     paths:
       - "apps/mobile/**"
       - "apps/admin/**"
+      - "supabase/functions/**"
+      - "supabase/tests/**"
       - ".github/workflows/mobile-checks.yml"
   pull_request:
     paths:
@@ -31,6 +33,16 @@ jobs:
       - run: npm run typecheck
       - run: npx expo export --platform android
       - run: npx expo export --platform ios
+
+
+  edge-function-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/platform-readiness/index.ts
 
   admin-check:
     runs-on: ubuntu-latest
