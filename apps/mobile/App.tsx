@@ -13,11 +13,12 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import MapView, { Marker } from 'react-native-maps';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './src/lib/supabase';
 
 type Role = 'customer' | 'rider' | 'admin';
-type Tab = 'home' | 'deliveries' | 'profile';
+type Tab = 'home' | 'deliveries' | 'profile' | 'book';
 type Profile = { id: string; full_name: string; phone_e164: string; role: Role };
 type Delivery = {
   id: string;
@@ -98,6 +99,16 @@ export default function App() {
   const [otpSent, setOtpSent] = useState(false);
   const [vehicle, setVehicle] = useState('motorcycle');
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
+  const [pickupLabel, setPickupLabel] = useState('');
+  const [dropoffLabel, setDropoffLabel] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [customerNote, setCustomerNote] = useState('');
+  const [parcelCategory, setParcelCategory] = useState('small_parcel');
+  const [mapPoint, setMapPoint] = useState<'pickup' | 'dropoff'>('pickup');
+  const [pickupPoint, setPickupPoint] = useState<{latitude:number;longitude:number}|null>(null);
+  const [dropoffPoint, setDropoffPoint] = useState<{latitude:number;longitude:number}|null>(null);
+  const [quote, setQuote] = useState<{quote_id:string;fare_xof:number;distance_meters:number;expires_at:string}|null>(null);
   const [error, setError] = useState('');
 
   const configured = Boolean(supabase);
@@ -222,6 +233,66 @@ export default function App() {
     await refresh();
   };
 
+  const requestQuote = async () => {
+    if (!supabase || !pickupPoint || !dropoffPoint) {
+      setError('Sélectionnez le point de retrait et la destination sur la carte.');
+      return;
+    }
+    if (!pickupLabel.trim() || !dropoffLabel.trim()) {
+      setError('Ajoutez un libellé pour le retrait et la destination.');
+      return;
+    }
+    setBusy(true); setError(''); setQuote(null);
+    const { data, error: quoteError } = await supabase.rpc('quote_delivery', {
+      p_pickup_lat: pickupPoint.latitude,
+      p_pickup_lng: pickupPoint.longitude,
+      p_dropoff_lat: dropoffPoint.latitude,
+      p_dropoff_lng: dropoffPoint.longitude,
+    });
+    setBusy(false);
+    if (quoteError) { setError(quoteError.message); return; }
+    setQuote(data as {quote_id:string;fare_xof:number;distance_meters:number;expires_at:string});
+  };
+
+  const placeDelivery = async () => {
+    if (!supabase || !quote) return;
+    const phone = recipientPhone.trim() ? normalizeSenegalPhone(recipientPhone) : null;
+    if (recipientPhone.trim() && !phone) {
+      setError('Le numéro du destinataire doit être un numéro sénégalais valide.');
+      return;
+    }
+    setBusy(true); setError('');
+    const { data, error: createError } = await supabase.rpc('create_delivery_from_quote', {
+      p_quote_id: quote.quote_id,
+      p_pickup_label: pickupLabel.trim(),
+      p_dropoff_label: dropoffLabel.trim(),
+      p_parcel_category: parcelCategory,
+      p_recipient_name: recipientName.trim() || null,
+      p_recipient_phone: phone,
+      p_customer_note: customerNote.trim() || null,
+    });
+    if (createError) {
+      setBusy(false); setError(createError.message); return;
+    }
+    const created = data as {delivery_id:string;reference:string;fare_xof:number};
+    const { data: dispatchData, error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', {
+      body: { delivery_id: created.delivery_id },
+    });
+    setBusy(false);
+    setQuote(null);
+    setPickupPoint(null); setDropoffPoint(null);
+    setPickupLabel(''); setDropoffLabel(''); setRecipientName(''); setRecipientPhone(''); setCustomerNote('');
+    await refresh();
+    setTab('deliveries');
+    if (dispatchError) {
+      Alert.alert('Demande enregistrée', 'Votre livraison ' + created.reference + ' est enregistrée. La recherche du livreur sera relancée.');
+    } else if (dispatchData?.assigned) {
+      Alert.alert('Livraison enregistrée', 'Un livreur a été sollicité pour votre course ' + created.reference + '.');
+    } else {
+      Alert.alert('Livraison enregistrée', 'Votre course ' + created.reference + ' est en attente d’un livreur disponible.');
+    }
+  };
+
   const signOut = async () => {
     if (!supabase) return;
     setBusy(true);
@@ -252,6 +323,7 @@ export default function App() {
   };
 
   const title = useMemo(() => {
+    if (tab === 'book') return 'Nouvelle livraison';
     if (tab === 'deliveries') return 'Mes livraisons';
     if (tab === 'profile') return 'Mon compte';
     return profile?.role === 'rider' ? 'Espace livreur' : 'Vos livraisons, simplement.';
@@ -337,7 +409,8 @@ export default function App() {
           </View>
           <Section title="Votre activité" />
           <View style={styles.statCard}><Text style={styles.statNumber}>{deliveries.length}</Text><Text style={styles.statLabel}>Livraison(s) enregistrée(s)</Text></View>
-          <Button label="Voir mes livraisons" onPress={() => setTab('deliveries')} />
+          <Button label="Commander une livraison" onPress={() => setTab('book')} />
+          <Button label="Voir mes livraisons" onPress={() => setTab('deliveries')} secondary />
         </>}
 
         {tab === 'home' && profile.role === 'rider' && <>
@@ -358,6 +431,46 @@ export default function App() {
 
         {tab === 'home' && profile.role === 'admin' && <View style={styles.notice}><Text style={styles.noticeTitle}>Compte administrateur</Text><Text style={styles.body}>Utilisez la console d’opérations sécurisée pour gérer les zones, les livreurs et les courses.</Text></View>}
 
+        {tab === 'book' && profile.role === 'customer' && <>
+          <Text style={styles.body}>Choisissez le retrait et la destination en touchant la carte. Le tarif est calculé par le serveur selon la zone et la distance.</Text>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>1. Choisir les emplacements</Text>
+            <View style={styles.vehicleRow}>
+              <View style={styles.actionFlex}><Button label={mapPoint === 'pickup' ? 'Choisir le retrait ✓' : 'Point de retrait'} onPress={() => setMapPoint('pickup')} secondary={mapPoint !== 'pickup'} /></View>
+              <View style={styles.actionFlex}><Button label={mapPoint === 'dropoff' ? 'Choisir la destination ✓' : 'Destination'} onPress={() => setMapPoint('dropoff')} secondary={mapPoint !== 'dropoff'} /></View>
+            </View>
+            <MapView style={styles.map} initialRegion={{latitude:14.7167,longitude:-17.4677,latitudeDelta:0.12,longitudeDelta:0.12}}
+              onPress={event => {
+                const point = event.nativeEvent.coordinate;
+                if (mapPoint === 'pickup') { setPickupPoint(point); setQuote(null); }
+                else { setDropoffPoint(point); setQuote(null); }
+              }}>
+              {pickupPoint && <Marker coordinate={pickupPoint} title="Retrait" pinColor="#12A89D" />}
+              {dropoffPoint && <Marker coordinate={dropoffPoint} title="Destination" pinColor="#E28B35" />}
+            </MapView>
+            <Text style={styles.small}>Touchez la carte pour placer le point actuellement sélectionné. La zone de service doit être configurée pour que le devis soit accepté.</Text>
+            <Field label="Adresse ou repère de retrait" value={pickupLabel} onChangeText={value => {setPickupLabel(value);setQuote(null);}} placeholder="Ex. Plateau, Avenue Pompidou" />
+            <Field label="Adresse ou repère de destination" value={dropoffLabel} onChangeText={value => {setDropoffLabel(value);setQuote(null);}} placeholder="Ex. Almadies, près du rond-point" />
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>2. Détails du colis</Text>
+            <Text style={styles.fieldLabel}>Type de colis</Text>
+            <View style={styles.vehicleRow}>
+              {['small_parcel','document','medium_parcel'].map(value => <View key={value} style={styles.actionFlex}><Button label={value === 'small_parcel' ? 'Petit' : value === 'document' ? 'Document' : 'Moyen'} onPress={() => {setParcelCategory(value);setQuote(null);}} secondary={parcelCategory !== value} /></View>)}
+            </View>
+            <Field label="Nom du destinataire (facultatif)" value={recipientName} onChangeText={setRecipientName} placeholder="Nom du destinataire" />
+            <Field label="Téléphone du destinataire (facultatif)" value={recipientPhone} onChangeText={setRecipientPhone} placeholder="77 123 45 67" keyboardType="phone-pad" />
+            <Field label="Instructions (facultatif)" value={customerNote} onChangeText={setCustomerNote} placeholder="Précisions pour le livreur" />
+          </View>
+          {!quote ? <Button label={busy ? 'Calcul du tarif…' : 'Calculer le tarif'} onPress={requestQuote} disabled={busy || !pickupPoint || !dropoffPoint} /> :
+            <View style={styles.quoteCard}>
+              <Text style={styles.eyebrow}>DEVIS FOURNI PAR YOBBUKO</Text>
+              <Text style={styles.quoteAmount}>{money(quote.fare_xof)}</Text>
+              <Text style={styles.body}>Distance estimée : {(quote.distance_meters / 1000).toFixed(1)} km • Valable 10 minutes</Text>
+              <Button label={busy ? 'Enregistrement…' : 'Confirmer la demande'} onPress={placeDelivery} disabled={busy} />
+              <Button label="Recalculer le tarif" onPress={requestQuote} disabled={busy} secondary />
+            </View>}
+        </>}
         {tab === 'deliveries' && <>
           <Text style={styles.body}>Historique synchronisé avec votre compte YOBBUKO.</Text>
           {deliveries.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>Aucune livraison pour le moment</Text><Text style={styles.body}>Vos courses apparaîtront ici.</Text></View> :
@@ -466,6 +579,9 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', padding: 28, backgroundColor: colors.white, borderRadius: 16, marginTop: 18 },
   emptyTitle: { color: colors.navy, fontSize: 15, fontWeight: '900' },
   deliveryCard: { backgroundColor: colors.white, padding: 16, borderRadius: 15, marginTop: 12, borderWidth: 1, borderColor: colors.line },
+  map: { height: 250, borderRadius: 14, marginTop: 14, overflow: 'hidden' },
+  quoteCard: { backgroundColor: colors.white, padding: 18, borderRadius: 16, marginTop: 18, borderWidth: 1, borderColor: '#B8E4DC' },
+  quoteAmount: { color: colors.navy, fontSize: 30, fontWeight: '900', marginTop: 10 },
   actionRow: { flexDirection: 'row', gap: 8 },
   actionFlex: { flex: 1 },
   deliveryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
