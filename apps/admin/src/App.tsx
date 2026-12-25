@@ -25,7 +25,7 @@ const money = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' FCFA';
 const date = (s: string) => new Date(s).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 const errorMessage = (e: unknown) => (e as Error)?.message || 'Une erreur est survenue.';
 
-function Login({ onMessage }: { onMessage: (v: string) => void }) {
+function Login({ onMessage, message }: { onMessage: (v: string) => void; message: string }) {
   const [phone, setPhone] = useState('+221');
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
@@ -61,6 +61,7 @@ function Login({ onMessage }: { onMessage: (v: string) => void }) {
       <p className="eyebrow">CONSOLE D’ADMINISTRATION</p>
       <h1>Pilotez les opérations.</h1>
       <p className="muted">Connectez-vous avec le numéro de téléphone autorisé pour les administrateurs YOBBUKO.</p>
+      {message && <p className="notice" role="status" aria-live="polite">{message}</p>}
       {!sent ? <><label>Numéro de téléphone</label><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+221771234567" /><button disabled={busy} onClick={send}>{busy ? 'Envoi…' : 'Recevoir un code SMS'}</button></>
       : <><label>Code de vérification</label><input value={otp} onChange={e => setOtp(e.target.value)} inputMode="numeric" placeholder="123456" /><button disabled={busy} onClick={verify}>{busy ? 'Vérification…' : 'Vérifier le code'}</button><button className="ghost" onClick={() => setSent(false)}>Modifier le numéro</button></>}
       <p className="hint">L’accès est réservé aux comptes dont le rôle administrateur est déjà autorisé dans Supabase.</p>
@@ -212,7 +213,7 @@ export default function App() {
 
   if (!configured) return <div className="login-wrap"><div className="login-card"><Brand /><h1>Configuration requise</h1><p className="muted">Créez apps/admin/.env à partir de .env.example et renseignez la clé publishable Supabase.</p></div></div>;
   if (loading) return <div className="login-wrap"><div className="loader">Chargement de YOBBUKO…</div></div>;
-  if (!session || !profile) return <Login onMessage={setMessage} />;
+  if (!session || !profile) return <Login onMessage={setMessage} message={message} />;
 
   return <div className="shell">
     <aside className="sidebar">
