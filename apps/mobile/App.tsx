@@ -191,7 +191,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
         {o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status) && <View style={s.tracking}>
           {tracking[o.id]?.rider_latitude != null && tracking[o.id]?.rider_longitude != null ? <>
             <Text style={s.help}>Position récente du livreur · {tracking[o.id]?.rider_location_updated_at ? new Date(tracking[o.id].rider_location_updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'à l’instant'}</Text>
-            <Button title="Voir la position sur la carte" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + tracking[o.id].rider_latitude + ',' + tracking[o.id].rider_longitude)} secondary />
+            <Button title="Voir la position sur la carte" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + String(tracking[o.id]?.rider_latitude) + ',' + String(tracking[o.id]?.rider_longitude))} secondary />
           </> : <Text style={s.help}>Position du livreur momentanément indisponible ou trop ancienne.</Text>}
         </View>}
         <View style={s.orderBottom}><Text style={s.help}>{new Date(o.created_at).toLocaleString('fr-FR')}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text></View>
