@@ -1,6 +1,6 @@
 # YOBBUKO controlled pilot test plan
 
-Status: prepared for internal QA; not evidence that the tests have been executed.
+Status: prepared for internal QA; not evidence that the tests have been executed. Record each session using the [pilot scorecard template](PILOT_SCORECARD_TEMPLATE.md).
 
 ## Test environment and safety
 
