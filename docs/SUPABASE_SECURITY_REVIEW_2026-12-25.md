@@ -49,7 +49,7 @@ The three PostGIS `st_estimatedextent` overloads are extension-owned and their w
 
 ## SMS notification worker: scheduled, awaiting provider secrets
 
-The worker is deployed and the once-per-minute cron job is active. Its internal-token authorization was tested: an invalid token received HTTP 401.
+The worker is deployed and the once-per-minute cron job is active. Its internal-token authorization was tested: an invalid token received HTTP 401. When Orange credentials are absent, the worker now logs a warning and returns HTTP 200 with an explicit `blocked: orange_sms_not_configured` result, without claiming queue items or attempting SMS. This treats a known configuration pause as a healthy scheduler cycle instead of generating a continuous 5xx health alert. After adding secrets, the normal worker path must still be verified with a real, consented test SMS.
 
 The authorized worker request currently returns HTTP 503 because these Edge Function environment variables are absent in the production runtime:
 - `ORANGE_CLIENT_ID`
@@ -58,7 +58,7 @@ The authorized worker request currently returns HTTP 503 because these Edge Func
 
 Set these values in Supabase Dashboard → Edge Functions → Secrets. Do not put provider credentials in GitHub or chat. `ORANGE_SMS_SENDER_NAME` is optional and, if used, must meet Orange's sender-name format/approval requirements.
 
-Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
+Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The expected no-credentials response is now HTTP 200 with `ok: false`; this does not mean SMS is operational. The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
 
 ## Performance and health
 
