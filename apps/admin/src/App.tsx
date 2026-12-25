@@ -120,13 +120,20 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error }) => {
       if (!alive) return;
+      if (error) throw error;
       setSession(data.session);
       if (data.session?.user) {
         try { await loadProfile(data.session.user.id); }
-        catch (e) { setMessage(errorMessage(e)); }
+        catch (e) { if (alive) setMessage(errorMessage(e)); }
       }
+      if (alive) setLoading(false);
+    }).catch(e => {
+      if (!alive) return;
+      setMessage(errorMessage(e));
+      setSession(null);
+      setProfile(null);
       setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
