@@ -27,11 +27,17 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
   });
   if (error) throw error;
   if (!data?.delivery_id) throw new Error('La livraison n’a pas pu être créée.');
-  const { data: dispatchData, error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
-  return {
-    ...data,
-    dispatchWarning: dispatchError?.message ?? (dispatchData?.assigned === false ? dispatchData?.message || 'Aucun livreur disponible pour le moment.' : null)
-  };
+  // The delivery is already committed at this point. A dispatch network failure
+  // must be reported as a warning, not as a failed creation that invites resubmission.
+  let dispatchWarning: string | null = null;
+  try {
+    const { data: dispatchData, error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
+    if (dispatchError) dispatchWarning = dispatchError.message;
+    else if (dispatchData?.assigned === false) dispatchWarning = dispatchData?.message || 'Aucun livreur disponible pour le moment.';
+  } catch (dispatchError) {
+    dispatchWarning = dispatchError instanceof Error ? dispatchError.message : 'La recherche d’un livreur n’a pas pu être confirmée. Réessayez depuis votre historique.';
+  }
+  return { ...data, dispatchWarning };
 }
 
 export async function retryDeliveryDispatch(deliveryId: string) {
