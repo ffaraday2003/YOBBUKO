@@ -35,7 +35,7 @@ async function orangeToken(clientId: string, clientSecret: string, forceRefresh 
   }
   cachedToken = data.access_token;
   tokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000;
-  return cachedToken;
+  return data.access_token;
 }
 
 Deno.serve(async (req: Request) => {
@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
       if (!claim?.should_send) { skipped++; continue; }
       notificationId = claim.notification_id;
       const phone = claim.phone;
-      if (typeof phone !== "string" || !/^\+[1-9]\d{3,14}$/.test(phone)) {
+      if (typeof phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(phone)) {
         throw new Error("Customer phone unavailable");
       }
 
