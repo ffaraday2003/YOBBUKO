@@ -15,7 +15,15 @@ export async function requestQuote(input: DeliveryInput): Promise<Quote> {
     p_dropoff_lat: input.dropoffLat, p_dropoff_lng: input.dropoffLng
   });
   if (error) throw error;
-  if (!data?.quote_id || typeof data.fare_xof !== 'number') throw new Error('Le serveur n’a pas renvoyé de devis valide.');
+  const expiresAt = typeof data?.expires_at === 'string' ? Date.parse(data.expires_at) : NaN;
+  if (
+    typeof data?.quote_id !== 'string' || !data.quote_id ||
+    typeof data.fare_xof !== 'number' || !Number.isFinite(data.fare_xof) || data.fare_xof < 0 ||
+    typeof data.distance_meters !== 'number' || !Number.isFinite(data.distance_meters) || data.distance_meters < 0 ||
+    !Number.isFinite(expiresAt) || expiresAt <= Date.now()
+  ) {
+    throw new Error('Le serveur n’a pas renvoyé de devis valide ou celui-ci a déjà expiré. Recommencez le calcul.');
+  }
   return data as Quote;
 }
 
