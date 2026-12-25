@@ -1,18 +1,18 @@
 # YOBBUKO
 
-YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository is the source of truth for the mobile applications, operations console, API contract, and Supabase backend assets.
+YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository is the source of truth for the customer and rider apps, operations console, API contract, and Supabase backend assets.
 
 ## Product surfaces
-- Customer mobile app: React Native + Expo, iOS and Android, French-first.
-- Rider mobile app: React Native + Expo, role-gated experience.
-- Operations console: responsive web admin.
-- Backend: Supabase Auth, PostgreSQL/PostGIS, Realtime, Edge Functions.
+- Customer and rider mobile app: React Native + Expo, iOS and Android, French-first. See [apps/mobile](apps/mobile/README.md).
+- Operations console: responsive React + Vite web app. See [apps/admin](apps/admin/README.md).
+- Backend: Supabase Auth, PostgreSQL/PostGIS, Realtime and Edge Functions.
 
 ## Repository map
-- `docs/`: product and engineering plans.
-- `supabase/migrations/`: ordered SQL foundation and hardening migrations.
-- `api/`: OpenAPI contract.
-- `apps/`: planned customer, rider and operations applications.
+- \`apps/mobile/\`: shared customer/rider mobile MVP.
+- \`apps/admin/\`: internal operations console MVP.
+- \`docs/\`: product, implementation, security and engineering notes.
+- \`supabase/migrations/\`: ordered SQL foundation and hardening migrations.
+- \`api/\`: OpenAPI contract.
 
 ## Safety and engineering principles
 - Server calculates fares and controls roles, dispatch, delivery state and ledger entries.
@@ -23,11 +23,15 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 - Validate RLS and privileged functions in staging with distinct customer, rider, admin and service-role identities.
 
 ## Backend migration order
-1. `supabase/migrations/0001_yobbuko_schema_v0_1.sql`
-2. `supabase/migrations/0002_yobbuko_hardening_v0_2.sql`
-3. `supabase/migrations/0003_yobbuko_security_hardening_v0_3.sql`
+1. \`supabase/migrations/0001_yobbuko_schema_v0_1.sql\`
+2. \`supabase/migrations/0002_yobbuko_hardening_v0_2.sql\`
+3. \`supabase/migrations/0003_yobbuko_security_hardening_v0_3.sql\`
 
 **Do not apply these migrations to production without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
 
 ## Current integration status
-This repository is initialized from existing YOBBUKO planning and backend artifacts. A successful GitHub push does not mean the mobile apps, provider integrations, or backend migrations are deployed. Provider credentials, sender approval, merchant onboarding, map provider selection, final tariffs and launch-zone boundaries remain environment/onboarding tasks.
+The mobile customer/rider MVP and responsive operations console are in active development on the \`feature/mobile-mvp\` branch and proposed in [Pull Request #1](https://github.com/ffaraday2003/YOBBUKO/pull/1). A successful GitHub check does not mean device builds or end-to-end provider tests have passed.
+
+The existing Supabase project has deployed Auth/SMS, dispatch, delivery PIN, notification and admin Edge Functions. Destination map/geocoding, background rider location, push notifications, payment-provider integration, document uploads, tariff/service-zone management and full operations workflows remain outstanding.
+
+Do not accept real delivery orders until provider integrations, regulatory obligations, insurance and operational procedures are approved.
