@@ -12,6 +12,12 @@ import type { Delivery, Profile, Quote } from './src/types';
 const C = { navy: '#142B3B', teal: '#12A89D', paper: '#F4F7F6', ink: '#203846', muted: '#647783', line: '#DCE6E4', white: '#FFFFFF' };
 const money = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' FCFA';
 const parseCoordinate = (value: string) => Number(value.trim().replace(',', '.'));
+const hasValidCoordinates = (lat: string, lng: string) => {
+  const latitude = parseCoordinate(lat);
+  const longitude = parseCoordinate(lng);
+  return Boolean(lat.trim() && lng.trim() && Number.isFinite(latitude) && Number.isFinite(longitude)
+    && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180);
+};
 const statuses: Record<string, string> = {
   pending: 'Recherche d’un livreur', assigned: 'Livreur proposé', accepted: 'Course acceptée',
   picked_up: 'Colis récupéré · en route', delivered: 'Livrée', cancelled: 'Annulée', failed: 'À vérifier'
@@ -343,9 +349,9 @@ function CustomerHome({ profile }: { profile: Profile }) {
         initialRegion={{ latitude: 14.7167, longitude: -17.4677, latitudeDelta: 0.12, longitudeDelta: 0.12 }}
         onPress={selectMapPoint}
       >
-        {pLat.trim() && pLng.trim() && Number.isFinite(parseCoordinate(pLat)) && Number.isFinite(parseCoordinate(pLng)) &&
+        {hasValidCoordinates(pLat, pLng) &&
           <Marker coordinate={{ latitude: parseCoordinate(pLat), longitude: parseCoordinate(pLng) }} title="Retrait" pinColor={C.teal} />}
-        {dLat.trim() && dLng.trim() && Number.isFinite(parseCoordinate(dLat)) && Number.isFinite(parseCoordinate(dLng)) &&
+        {hasValidCoordinates(dLat, dLng) &&
           <Marker coordinate={{ latitude: parseCoordinate(dLat), longitude: parseCoordinate(dLng) }} title="Destination" pinColor="#E28B35" />}
       </MapView>
       <Text style={s.help}>Touchez la carte pour placer le point sélectionné. Vous pouvez ensuite ajuster les coordonnées ou l’adresse ci-dessous.</Text>
