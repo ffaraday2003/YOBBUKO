@@ -82,6 +82,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const authGeneration = useRef(0);
+  const refreshSequence = useRef(0);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase.from('profiles').select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
@@ -95,6 +96,7 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     if (!profile) return;
+    const request = ++refreshSequence.current;
     setBusy(true);
     try {
       const [d, r, a] = await Promise.all([
@@ -107,16 +109,25 @@ export default function App() {
       if (a.error) throw a.error;
       const deliveryRows = (d.data || []) as Delivery[];
       const riderRows = (r.data || []) as Rider[];
-      setDeliveries(deliveryRows); setRiders(riderRows); setAudit((a.data || []) as Audit[]);
       const ids = [...new Set([...deliveryRows.map(x => x.customer_id), ...deliveryRows.map(x => x.rider_id).filter(Boolean) as string[], ...riderRows.map(x => x.user_id)])];
+      let profileRows: Record<string, Profile> = {};
       if (ids.length) {
         const { data, error } = await supabase.from('profiles').select('id,full_name,phone_e164,role').in('id', ids);
         if (error) throw error;
-        setProfiles(Object.fromEntries((data || []).map((p: Profile) => [p.id, p])));
-      } else setProfiles({});
+        profileRows = Object.fromEntries((data || []).map((p: Profile) => [p.id, p]));
+      }
+      // Publish the dashboard snapshot atomically and only if it is still newest.
+      if (request !== refreshSequence.current) return;
+      setDeliveries(deliveryRows);
+      setRiders(riderRows);
+      setAudit((a.data || []) as Audit[]);
+      setProfiles(profileRows);
       setMessage('');
-    } catch (e) { setMessage(errorMessage(e)); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (request === refreshSequence.current) setMessage(errorMessage(e));
+    } finally {
+      if (request === refreshSequence.current) setBusy(false);
+    }
   }, [profile]);
 
   useEffect(() => {
