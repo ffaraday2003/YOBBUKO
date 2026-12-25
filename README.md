@@ -12,6 +12,7 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 - `apps/admin/`: internal operations console.
 - `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md).
 - `supabase/migrations/`: ordered SQL foundation and hardening migrations.
+- `supabase/tests/`: pgTAP database security-contract tests.
 - `supabase/functions/`: Edge Function source and environment-variable template.
 - `api/`: OpenAPI contract.
 
@@ -29,6 +30,18 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 3. `supabase/migrations/0003_yobbuko_security_hardening_v0_3.sql`
 
 **Do not apply these foundation migrations to an existing production project without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
+
+## Database security tests
+The [application security contract test](supabase/tests/app_security_contract_test.sql) checks the 15 application tables for RLS, absence of direct client write grants, the intended authenticated customer/rider RPC surface, service-role-only dispatch/admin operations, delivery-quote idempotency, and server-only PIN/SMS functions.
+
+Run it against a disposable local Supabase database after applying the complete migration chain:
+
+```sh
+supabase start
+supabase test db
+```
+
+These checks do not validate row ownership for real JWT identities and do not remediate the separately tracked extension-owned PostGIS findings. Keep the test environment isolated from production data.
 
 ## Current integration status
 The mobile customer/rider MVP and responsive operations console are implemented on the `feature/mobile-mvp` branch and proposed in [Pull Request #1](https://github.com/ffaraday2003/YOBBUKO/pull/1). GitHub Actions validates Expo dependency alignment, resolved public Expo config, mobile TypeScript, Android/iOS JavaScript bundle exports, admin TypeScript and admin production build.
