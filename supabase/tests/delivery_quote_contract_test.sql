@@ -8,7 +8,7 @@
 -- activate or depend on any live service-zone or fare-rule records.
 
 begin;
-select plan(11);
+select plan(12);
 
 -- Approved Phase 1 pilot tariff:
 -- max(900, 200 + ceil(distance_km * 140)), XOF.
@@ -99,9 +99,15 @@ select is(
 );
 
 select is(
-  15,
-  15,
-  'Phase 1 platform commission remains 15 percent (commercial configuration reference)'
+  round(1000::numeric * 15 / 100)::integer,
+  150,
+  '15 percent commission on a 1,000 XOF fare is 150 XOF'
+);
+
+select is(
+  1000 - round(1000::numeric * 15 / 100)::integer,
+  850,
+  'rider share before incentives is 850 XOF on a 1,000 XOF fare'
 );
 
 select * from finish();
