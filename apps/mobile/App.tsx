@@ -97,6 +97,7 @@ export default function App() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [vehicle, setVehicle] = useState('motorcycle');
+  const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
 
   const configured = Boolean(supabase);
@@ -230,6 +231,26 @@ export default function App() {
     else { setOtpSent(false); setOtp(''); setTab('home'); }
   };
 
+  const riderDeliveryAction = async (deliveryId: string, action: 'accept' | 'reject' | 'pickup' | 'dropoff') => {
+    if (!supabase) return;
+    setBusy(true); setError('');
+    let result: any;
+    if (action === 'accept') result = await supabase.rpc('accept_delivery', { p_delivery_id: deliveryId });
+    if (action === 'reject') result = await supabase.rpc('reject_delivery_offer', { p_delivery_id: deliveryId });
+    if (action === 'pickup') result = await supabase.rpc('confirm_delivery_pickup', { p_delivery_id: deliveryId });
+    if (action === 'dropoff') result = await supabase.rpc('confirm_delivery_dropoff', {
+      p_delivery_id: deliveryId, p_pin: pinInputs[deliveryId] ?? '',
+    });
+    setBusy(false);
+    if (result?.error) { setError(result.error.message); return; }
+    if (action === 'dropoff' && result?.data?.ok !== true) {
+      setError(result?.data?.code === 'PIN_INCORRECT' ? 'Code incorrect. Vérifiez le code communiqué par le destinataire.' : 'La confirmation de livraison a échoué : ' + (result?.data?.code ?? 'erreur inconnue'));
+      return;
+    }
+    setPinInputs(current => ({ ...current, [deliveryId]: '' }));
+    await refresh();
+  };
+
   const title = useMemo(() => {
     if (tab === 'deliveries') return 'Mes livraisons';
     if (tab === 'profile') return 'Mon compte';
@@ -344,6 +365,15 @@ export default function App() {
               <View style={styles.deliveryTop}><Text style={styles.reference}>{item.public_reference}</Text><Text style={styles.fare}>{money(item.quoted_fare_xof)}</Text></View>
               <Text style={styles.route}>{item.pickup_label}</Text><Text style={styles.routeMuted}>↓ {item.dropoff_label}</Text>
               <Text style={styles.status}>{statusLabel[item.status] ?? item.status}</Text>
+              {profile.role === 'rider' && item.status === 'assigned' && <View style={styles.actionRow}>
+                <View style={styles.actionFlex}><Button label="Accepter" onPress={() => riderDeliveryAction(item.id, 'accept')} disabled={busy} /></View>
+                <View style={styles.actionFlex}><Button label="Refuser" onPress={() => riderDeliveryAction(item.id, 'reject')} disabled={busy} secondary /></View>
+              </View>}
+              {profile.role === 'rider' && item.status === 'accepted' && <Button label="Confirmer la collecte" onPress={() => riderDeliveryAction(item.id, 'pickup')} disabled={busy} />}
+              {profile.role === 'rider' && item.status === 'picked_up' && <>
+                <Field label="Code de réception du destinataire" value={pinInputs[item.id] ?? ''} onChangeText={value => setPinInputs(current => ({ ...current, [item.id]: value.replace(/\\D/g, '').slice(0,6) }))} placeholder="Code à 4–6 chiffres" keyboardType="number-pad" />
+                <Button label="Confirmer la livraison" onPress={() => riderDeliveryAction(item.id, 'dropoff')} disabled={busy || (pinInputs[item.id] ?? '').length < 4} />
+              </>}
             </View>)}
           <Button label="Actualiser" onPress={refresh} secondary />
         </>}
@@ -436,6 +466,8 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', padding: 28, backgroundColor: colors.white, borderRadius: 16, marginTop: 18 },
   emptyTitle: { color: colors.navy, fontSize: 15, fontWeight: '900' },
   deliveryCard: { backgroundColor: colors.white, padding: 16, borderRadius: 15, marginTop: 12, borderWidth: 1, borderColor: colors.line },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  actionFlex: { flex: 1 },
   deliveryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   reference: { color: colors.teal, fontSize: 11, fontWeight: '900' },
   fare: { color: colors.navy, fontSize: 13, fontWeight: '900' },
