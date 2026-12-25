@@ -4,23 +4,19 @@
 
 ## 1. Pilot service area
 
-Start with one compact, contiguous **Dakar Centre–Ouest–Nord-Ouest** service zone:
+Start with a contiguous **Dakar Centre–Ouest** zone defined by commune boundaries, not an arbitrary radius. Use the three central/western arrondissements identified by the City of Dakar:
 
-- Dakar-Plateau and Médina
-- Gueule Tapée–Fass–Colobane
-- Fann, Point E and Amitié
-- HLM and Sicap-Liberté
-- Mermoz–Sacré-Cœur
-- Ouakam
-- Ngor and Almadies
-- Yoff
-- Grand Yoff
+- **Dakar-Plateau arrondissement:** Dakar-Plateau, Médina, Gueule Tapée–Fass–Colobane, and Fann–Amitié–Point E.
+- **Grand-Dakar arrondissement:** Biscuiterie, Dieuppeul–Derklé, Grand Dakar, Hann-Bel Air, HLM, and Sicap-Liberté.
+- **Almadies arrondissement:** Mermoz–Sacré-Cœur, Ngor, Ouakam, and Yoff.
 
-Keep the first pilot inside the Dakar peninsula's central and western urban area. Do not initially promise service to Parcelles Assainies, Pikine, Guédiawaye, Keur Massar, Rufisque, Diamniadio or inter-city destinations. Add these as separate expansion zones after rider density, delivery completion rates and unit economics are demonstrated.
+Exclude Île de Gorée from motorcycle service because it is not road-connected to the peninsula. Exclude the Parcelles Assainies arrondissement (Cambérène, Grand Yoff, Parcelles Assainies and Patte d’Oie), as well as the separate departments/urban areas of Pikine, Guédiawaye, Keur Massar and Rufisque. Add these as expansion zones after rider density, delivery completion rates and unit economics are demonstrated.
+
+This gives YOBBUKO a clearly defined initial operating footprint based on 3 of Dakar's 4 arrondissements, while avoiding a premature promise of metropolitan-wide coverage.
 
 ### Boundary implementation rule
 
-The production service-zone column is a PostGIS geography polygon. A list of neighbourhood names or an approximate bounding box is not a safe substitute for a validated polygon. Build the polygon from authoritative commune/neighbourhood boundary geometry, dissolve the included areas, inspect it on a map, and test representative pickup/drop-off points along every edge before activating it. Ensure the polygon excludes water and does not accidentally include the excluded suburbs. Until that geometry has been sourced and validated, keep the live zone inactive.
+The production service-zone column is a PostGIS geography polygon. A list of neighbourhood names or an approximate bounding box is not a safe substitute for a validated polygon. Use the official City of Dakar arrondissement/commune listing to select the communes above, then source the matching commune polygons from the ONDDL municipal GeoJSON layer (OpenStreetMap/Geofabrik, 4 October 2026, ODbL). Dissolve the selected commune geometries, exclude Gorée, inspect the resulting polygon on a map, and test representative pickup/drop-off points along every edge before activating it. Ensure the polygon excludes water and does not accidentally include the excluded suburbs. Until that geometry has been sourced and validated, keep the live zone inactive.
 
 ## 2. Recommended motorcycle tariff (XOF)
 
