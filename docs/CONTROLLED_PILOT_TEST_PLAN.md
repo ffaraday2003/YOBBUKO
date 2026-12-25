@@ -71,6 +71,10 @@ Status: prepared for internal QA; not evidence that the tests have been executed
 - Complete physical-device tests on at least one supported Android device and one supported iPhone.
 - Record test date, app commit, tester, result and defect reference for every test.
 
+## Boundary source control
+
+Use the [Dakar boundary source and validation protocol](DAKAR_BOUNDARY_DATA_SOURCE_AND_VALIDATION.md) to acquire, reconcile and review the ONDDL commune GeoJSON before preparing any live service-zone geometry. The source has been identified, but the production geometry is not yet validated or activated.
+
 ## Current known blockers
 
 - The live project currently has zero service-zone rows, zero fare-rule rows and zero rider profiles. Customer quoting/booking therefore cannot complete until the operator defines and activates the Dakar service boundary and approved tariff, then onboards and approves test riders. Do not invent or activate a production tariff or service polygon from assumptions.
