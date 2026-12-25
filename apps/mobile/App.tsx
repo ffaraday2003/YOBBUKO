@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, SafeAreaView,
+  ActivityIndicator, Linking, KeyboardAvoidingView, Platform, SafeAreaView,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import * as Location from 'expo-location';
@@ -84,12 +84,28 @@ function CustomerHome({ profile }: { profile: Profile }) {
   const [note, setNote] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [orders, setOrders] = useState<Delivery[]>([]);
+  const [tracking, setTracking] = useState<Record<string, { rider_latitude: number | null; rider_longitude: number | null; rider_location_updated_at: string | null }>>({});
   const [pins, setPins] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   async function refresh() { setOrders(await listCustomerDeliveries(profile.id)); }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
+  useEffect(() => {
+    let active = true;
+    const loadTracking = async () => {
+      const moving = orders.filter(o => o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status));
+      const results = await Promise.all(moving.map(async o => {
+        const { data, error } = await supabase.rpc('get_delivery_tracking', { p_delivery_id: o.id });
+        if (error || !data) return [o.id, null] as const;
+        return [o.id, data] as const;
+      }));
+      if (active) setTracking(Object.fromEntries(results.filter(([, value]) => value).map(([id, value]) => [id, value])));
+    };
+    void loadTracking();
+    const timer = setInterval(() => { void loadTracking(); }, 20000);
+    return () => { active = false; clearInterval(timer); };
+  }, [orders]);
   useEffect(() => {
     const channel = supabase.channel('customer-deliveries-' + profile.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries', filter: 'customer_id=eq.' + profile.id }, () => { void refresh().catch(e => setMessage(errText(e))); })
@@ -172,6 +188,12 @@ function CustomerHome({ profile }: { profile: Profile }) {
       {orders.length === 0 ? <Text style={s.help}>Vos demandes apparaîtront ici.</Text> : orders.map(o => <View key={o.id} style={s.order}>
         <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
         <Text style={s.orderAddress}>{o.pickup_label}  →  {o.dropoff_label}</Text>
+        {o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status) && <View style={s.tracking}>
+          {tracking[o.id]?.rider_latitude != null && tracking[o.id]?.rider_longitude != null ? <>
+            <Text style={s.help}>Position récente du livreur · {tracking[o.id]?.rider_location_updated_at ? new Date(tracking[o.id].rider_location_updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'à l’instant'}</Text>
+            <Button title="Voir la position sur la carte" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + tracking[o.id].rider_latitude + ',' + tracking[o.id].rider_longitude)} secondary />
+          </> : <Text style={s.help}>Position du livreur momentanément indisponible ou trop ancienne.</Text>}
+        </View>}
         <View style={s.orderBottom}><Text style={s.help}>{new Date(o.created_at).toLocaleString('fr-FR')}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text></View>
         {o.status === 'pending' && <Button title="Relancer la recherche d’un livreur" onPress={() => retryDispatch(o.id)} secondary busy={busy} />}
         {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Code de remise : ' + pins[o.id] : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
@@ -409,6 +431,7 @@ const s = StyleSheet.create({
   quote: { backgroundColor: '#F0F8F6', borderRadius: 12, padding: 13, marginTop: 12 },
   quotePrice: { color: C.navy, fontSize: 28, fontWeight: '900', marginVertical: 3 },
   order: { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, marginBottom: 10 },
+  tracking: { backgroundColor: '#F0F8F6', borderRadius: 9, padding: 10, marginTop: 9 },
   orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   orderRef: { color: C.navy, fontWeight: '900', fontSize: 13 },
   pill: { color: '#087D76', backgroundColor: '#E2F5F1', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 20, fontSize: 10, fontWeight: '800', flexShrink: 1 },
