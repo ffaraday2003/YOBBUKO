@@ -190,7 +190,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
         <Text style={s.orderAddress}>{o.pickup_label}  →  {o.dropoff_label}</Text>
         {o.rider_id && ['assigned', 'accepted', 'picked_up'].includes(o.status) && <View style={s.tracking}>
           {tracking[o.id]?.rider_latitude != null && tracking[o.id]?.rider_longitude != null ? <>
-            <Text style={s.help}>Position récente du livreur · {tracking[o.id]?.rider_location_updated_at ? new Date(tracking[o.id].rider_location_updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'à l’instant'}</Text>
+            <Text style={s.help}>Position récente du livreur · {tracking[o.id]?.rider_location_updated_at ? new Date(tracking[o.id]?.rider_location_updated_at || Date.now()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'à l’instant'}</Text>
             <Button title="Voir la position sur la carte" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + String(tracking[o.id]?.rider_latitude) + ',' + String(tracking[o.id]?.rider_longitude))} secondary />
           </> : <Text style={s.help}>Position du livreur momentanément indisponible ou trop ancienne.</Text>}
         </View>}
