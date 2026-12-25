@@ -168,7 +168,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
     if (!input.pickupLabel || !input.dropoffLabel) return setMessage('Renseignez les adresses de retrait et de destination.');
     if (!pLat.trim() || !pLng.trim() || !dLat.trim() || !dLng.trim() || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
     if (input.pickupLat < -90 || input.pickupLat > 90 || input.dropoffLat < -90 || input.dropoffLat > 90 || input.pickupLng < -180 || input.pickupLng > 180 || input.dropoffLng < -180 || input.dropoffLng > 180) return setMessage('Les coordonnées GPS sont invalides. Vérifiez les latitudes (-90 à 90) et longitudes (-180 à 180).');
-    if (recipientPhone && !/^\+[1-9]\d{7,14}$/.test(recipientPhone)) return setMessage('Le téléphone du destinataire doit être au format international.');
+    if (input.recipientPhone && !/^\+[1-9]\d{7,14}$/.test(input.recipientPhone)) return setMessage('Le téléphone du destinataire doit être au format international.');
     setBusy(true); setMessage('');
     try { setQuote(await requestQuote(input)); setMessage('Devis calculé par le serveur. Il expire dans 10 minutes.'); }
     catch (e) { setQuote(null); setMessage(errText(e)); }
@@ -176,6 +176,11 @@ function CustomerHome({ profile }: { profile: Profile }) {
   }
   async function submit() {
     if (!quote) return;
+    if (!Number.isFinite(Date.parse(quote.expires_at)) || Date.parse(quote.expires_at) <= Date.now()) {
+      setQuote(null);
+      setMessage('Ce devis a expiré. Recalculez le prix avant de confirmer la livraison.');
+      return;
+    }
     setBusy(true); setMessage('');
     try {
       const result = await createDelivery(input, quote.quote_id);
