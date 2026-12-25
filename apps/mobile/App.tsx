@@ -345,6 +345,8 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshError, setRefreshError] = useState('');
   const refreshSequence = useRef(0);
 
   async function refresh() {
@@ -359,9 +361,15 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
       if (request === refreshSequence.current) {
         setRider(rr.data);
         setOrders(dd);
+        setRefreshError('');
       }
     } catch (error) {
-      if (request === refreshSequence.current) throw error;
+      if (request === refreshSequence.current) {
+        setRefreshError(errText(error));
+        throw error;
+      }
+    } finally {
+      if (request === refreshSequence.current) setInitialLoading(false);
     }
   }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
@@ -487,6 +495,9 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   if (profile.role === 'customer') return <ScrollView contentContainerStyle={s.content}><Card title="Devenir livreur YOBBUKO"><Text style={s.body}>Rejoignez le réseau de livreurs à moto de Dakar. Votre compte doit être validé avant de recevoir des courses.</Text><Button title="Déposer ma candidature" onPress={apply} busy={busy} /></Card>{!!message && <Text style={s.message}>{message}</Text>}</ScrollView>;
   if (!rider) return <View style={s.center}><ActivityIndicator color={C.teal} /><Text style={s.help}>Chargement du profil livreur…</Text></View>;
   if (!rider.is_approved) return <ScrollView contentContainerStyle={s.content}><Card title="Candidature en cours d’examen"><Text style={s.body}>Votre profil livreur a été créé. L’équipe YOBBUKO doit valider votre dossier avant activation.</Text><Text style={s.help}>Véhicule déclaré : {rider.vehicle_type === 'motorcycle' ? 'Moto' : rider.vehicle_type}</Text><Button title="Actualiser le statut" onPress={() => refresh()} secondary /></Card>{!!message && <Text style={s.message}>{message}</Text>}</ScrollView>;
+
+  if (initialLoading && !rider) return <View style={[s.content, { flex: 1, justifyContent: 'center' }]}><ActivityIndicator color={C.teal} size="large" /><Text style={s.help}>Chargement de votre espace livreur…</Text></View>;
+  if (refreshError && !rider) return <View style={[s.content, { flex: 1, justifyContent: 'center' }]}><Card title="Chargement impossible"><Text style={s.message}>{refreshError}</Text><Button title="Réessayer" onPress={() => refresh().catch(e => setMessage(errText(e)))} /></Card></View>;
 
   return <ScrollView contentContainerStyle={s.content}>
     <View style={s.top}><View><Text style={s.eyebrow}>ESPACE LIVREUR</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
