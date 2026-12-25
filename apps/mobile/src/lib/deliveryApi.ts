@@ -57,10 +57,14 @@ export async function listRiderDeliveries(riderId: string): Promise<Delivery[]> 
   return (data ?? []) as Delivery[];
 }
 
-export async function issueDeliveryPin(deliveryId: string) {
-  const bytes = await Crypto.getRandomBytesAsync(4);
-  const value = (((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0) % 1000000;
-  const pin = String(value).padStart(6, '0');
+export async function issueDeliveryPin(deliveryId: string, existingPin?: string) {
+  let pin = existingPin;
+  if (pin !== undefined && !/^\\d{6}$/.test(pin)) throw new Error('Le code de remise enregistré est invalide.');
+  if (!pin) {
+    const bytes = await Crypto.getRandomBytesAsync(4);
+    const value = (((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0) % 1000000;
+    pin = String(value).padStart(6, '0');
+  }
   const { data, error } = await supabase.functions.invoke('issue-delivery-pin', {
     body: { delivery_id: deliveryId, delivery_pin: pin }
   });
