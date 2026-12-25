@@ -105,8 +105,12 @@ select ok(
   and has_function_privilege('service_role', 'public.get_unprocessed_delivery_notification_events()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE')
-  and has_function_privilege('service_role', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE'),
-  'PIN storage, SMS queue operations, rate limiting and worker authentication are service-role-only'
+  and has_function_privilege('service_role', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.yobbuko_notification_scheduler_ready()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.yobbuko_notification_scheduler_ready()', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.yobbuko_notification_scheduler_ready()', 'EXECUTE')
+  and public.yobbuko_notification_scheduler_ready(),
+  'PIN storage, SMS queue operations, rate limiting, worker authentication and actual scheduler registration are protected'
 );
 
 select * from finish();
