@@ -10,6 +10,7 @@ import type { Delivery, Profile, Quote } from './src/types';
 
 const C = { navy: '#142B3B', teal: '#12A89D', paper: '#F4F7F6', ink: '#203846', muted: '#647783', line: '#DCE6E4', white: '#FFFFFF' };
 const money = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' FCFA';
+const parseCoordinate = (value: string) => Number(value.trim().replace(',', '.'));
 const statuses: Record<string, string> = {
   pending: 'Recherche d’un livreur', assigned: 'Livreur proposé', accepted: 'Course acceptée',
   picked_up: 'Colis récupéré · en route', delivered: 'Livrée', cancelled: 'Annulée', failed: 'À vérifier'
@@ -148,8 +149,8 @@ function CustomerHome({ profile }: { profile: Profile }) {
     } catch (e) { setMessage(errText(e)); }
   }
   function previewPoint(lat: string, lng: string) {
-    const latitude = Number(lat);
-    const longitude = Number(lng);
+    const latitude = parseCoordinate(lat);
+    const longitude = parseCoordinate(lng);
     if (!lat.trim() || !lng.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
       setMessage('Renseignez des coordonnées GPS valides avant d’afficher le point sur la carte.');
       return;
@@ -159,7 +160,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
 
   const input = useMemo(() => ({
     pickupLabel: pickup.trim(), dropoffLabel: dropoff.trim(),
-    pickupLat: Number(pLat), pickupLng: Number(pLng), dropoffLat: Number(dLat), dropoffLng: Number(dLng),
+    pickupLat: parseCoordinate(pLat), pickupLng: parseCoordinate(pLng), dropoffLat: parseCoordinate(dLat), dropoffLng: parseCoordinate(dLng),
     parcelCategory: category, recipientName: recipient.trim(), recipientPhone: recipientPhone.trim(), note: note.trim()
   }), [pickup, dropoff, pLat, pLng, dLat, dLng, category, recipient, recipientPhone, note]);
 
