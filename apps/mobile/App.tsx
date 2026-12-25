@@ -301,8 +301,6 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
           p_lng: position.coords.longitude
         }).then(({ error }) => {
           if (error && active) setMessage('Mise à jour GPS impossible : ' + errText(error));
-        }).catch(error => {
-          if (active) setMessage('Mise à jour GPS impossible : ' + errText(error));
         });
       }
     ).then(next => {
