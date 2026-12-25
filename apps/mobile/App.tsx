@@ -94,8 +94,14 @@ function CustomerHome({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const trackingLoading = useRef(false);
+  const refreshSequence = useRef(0);
 
-  async function refresh() { setOrders(await listCustomerDeliveries(profile.id)); }
+  async function refresh() {
+    const request = ++refreshSequence.current;
+    const latestOrders = await listCustomerDeliveries(profile.id);
+    // Realtime events and manual refreshes can overlap; only the newest result wins.
+    if (request === refreshSequence.current) setOrders(latestOrders);
+  }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
     let active = true;
