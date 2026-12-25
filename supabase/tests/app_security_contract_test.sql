@@ -93,9 +93,20 @@ select ok(
 select ok(
   not has_function_privilege('anon', 'public.set_delivery_pin(uuid,text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.set_delivery_pin(uuid,text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.set_delivery_pin(uuid,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.claim_delivery_sms_notification(uuid,text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'public.claim_delivery_sms_notification(uuid,text)', 'EXECUTE'),
-  'PIN storage and SMS notification claiming are not exposed to client roles'
+  and not has_function_privilege('authenticated', 'public.claim_delivery_sms_notification(uuid,text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.claim_delivery_sms_notification(uuid,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.reserve_orange_sms_slot()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.reserve_orange_sms_slot()', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.reserve_orange_sms_slot()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.get_unprocessed_delivery_notification_events()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.get_unprocessed_delivery_notification_events()', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.get_unprocessed_delivery_notification_events()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.verify_yobbuko_notification_worker_token(text)', 'EXECUTE'),
+  'PIN storage, SMS queue operations, rate limiting and worker authentication are service-role-only'
 );
 
 select * from finish();
