@@ -1,0 +1,383 @@
+openapi: 3.1.0
+info:
+  title: YOBBUKO Delivery API
+  version: 0.1.0
+  description: >
+    Initial API contract for the YOBBUKO customer app, rider app and admin console.
+    Authentication is Supabase Auth JWT. All money values are integer XOF.
+servers:
+  - url: https://{project}.supabase.co/functions/v1
+    variables:
+      project:
+        default: YOUR_SUPABASE_PROJECT
+security:
+  - bearerAuth: []
+tags:
+  - name: Account
+  - name: Customer
+  - name: Rider
+  - name: Admin
+paths:
+  /me:
+    get:
+      tags: [Account]
+      summary: Get signed-in profile
+      responses:
+        '200':
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /customer/deliveries:
+    post:
+      tags: [Customer]
+      summary: Create a delivery request and quote
+      description: Server validates service zone, parcel category, fare and customer identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDelivery'
+      responses:
+        '201':
+          description: Delivery created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Customer]
+      summary: List current customer's deliveries
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Customer delivery history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+  /customer/deliveries/{deliveryId}:
+    get:
+      tags: [Customer]
+      summary: Get one delivery and its safe tracking details
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      responses:
+        '200':
+          description: Delivery details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /customer/deliveries/{deliveryId}/cancel:
+    post:
+      tags: [Customer]
+      summary: Cancel a pending delivery
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Cancelled delivery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '409':
+          description: Delivery is no longer cancellable
+  /rider/availability:
+    put:
+      tags: [Rider]
+      summary: Set rider availability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [available]
+              properties:
+                available: { type: boolean }
+      responses:
+        '200':
+          description: Availability updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available: { type: boolean }
+        '409':
+          description: Rider has an active delivery or is not approved
+  /rider/location:
+    put:
+      tags: [Rider]
+      summary: Update rider's current GPS position
+      description: Send only while on duty; server applies freshness and rate limits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude, accuracyMeters]
+              properties:
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                accuracyMeters: { type: number, minimum: 0, maximum: 1000 }
+      responses:
+        '204':
+          description: Location accepted
+  /rider/offers:
+    get:
+      tags: [Rider]
+      summary: List current rider's unexpired delivery offers
+      responses:
+        '200':
+          description: Offers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+  /rider/deliveries/{deliveryId}/accept:
+    post:
+      tags: [Rider]
+      summary: Accept assigned offer
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      responses:
+        '200':
+          description: Accepted delivery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '409':
+          description: Offer expired or no longer available
+  /rider/deliveries/{deliveryId}/pickup:
+    post:
+      tags: [Rider]
+      summary: Confirm parcel pickup
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      responses:
+        '200':
+          description: Pickup recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+  /rider/deliveries/{deliveryId}/complete:
+    post:
+      tags: [Rider]
+      summary: Verify customer PIN and complete delivery
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, pattern: '^[0-9]{4,6}$' }
+      responses:
+        '200':
+          description: Completed delivery; response excludes all PIN material
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '400':
+          description: Invalid or expired PIN
+        '429':
+          description: Too many PIN attempts
+  /admin/deliveries:
+    get:
+      tags: [Admin]
+      summary: Search and filter all deliveries
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, assigned, accepted, picked_up, delivered, cancelled, failed]
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Admin delivery list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/deliveries/{deliveryId}/assign:
+    post:
+      tags: [Admin]
+      summary: Manually assign a rider or request automatic assignment
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                riderId: { type: string, format: uuid, description: 'Omit to request nearest eligible rider.' }
+      responses:
+        '200':
+          description: Assignment result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  riderId: { type: string, format: uuid, nullable: true }
+                  assignmentStatus: { type: string, enum: [assigned, no_rider_available] }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /payments/intent:
+    post:
+      tags: [Customer]
+      summary: Create a Wave or Orange Money payment intent
+      description: Provider credentials stay server-side; endpoint must use idempotency key.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryId, provider]
+              properties:
+                deliveryId: { type: string, format: uuid }
+                provider: { type: string, enum: [wave, orange_money] }
+      responses:
+        '201':
+          description: Payment initiation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paymentId, status]
+                properties:
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending, requires_action] }
+                  checkoutUrl: { type: string, format: uri }
+        '409':
+          description: Duplicate or conflicting payment request
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    DeliveryId:
+      in: path
+      name: deliveryId
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Missing or invalid access token
+    Forbidden:
+      description: Authenticated user lacks required role
+    BadRequest:
+      description: Invalid request
+    NotFound:
+      description: Resource not found
+  schemas:
+    Profile:
+      type: object
+      required: [id, fullName, phone, role]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        phone: { type: string, description: E.164 format }
+        role: { type: string, enum: [customer, rider, admin] }
+    CreateDelivery:
+      type: object
+      required: [pickup, dropoff, parcelCategory]
+      properties:
+        pickup:
+          $ref: '#/components/schemas/Place'
+        dropoff:
+          $ref: '#/components/schemas/Place'
+        recipientName: { type: string, maxLength: 120 }
+        recipientPhone: { type: string, maxLength: 20 }
+        customerNote: { type: string, maxLength: 1000 }
+        parcelCategory: { type: string, enum: [document, small, medium, large] }
+    Place:
+      type: object
+      required: [label, latitude, longitude]
+      properties:
+        label: { type: string, maxLength: 250 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    Delivery:
+      type: object
+      required: [id, reference, status, quotedFareXof, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string }
+        status: { type: string, enum: [pending, assigned, accepted, picked_up, delivered, cancelled, failed] }
+        pickup: { $ref: '#/components/schemas/Place' }
+        dropoff: { $ref: '#/components/schemas/Place' }
+        quotedFareXof: { type: integer, minimum: 0 }
+        rider:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            displayName: { type: string }
+            phone: { type: string }
+            latitude: { type: number }
+            longitude: { type: number }
+            locationUpdatedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+    DeliveryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Delivery' }
+        nextCursor: { type: string, nullable: true }
