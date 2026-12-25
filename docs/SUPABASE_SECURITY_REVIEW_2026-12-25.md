@@ -89,3 +89,18 @@ the external SMS provider.
 4. Complete physical iOS/Android device tests and a controlled Dakar pilot.
 5. Keep the pull request in draft until these gates pass.
 
+
+
+## Application security contract verification
+
+A read-only catalog verification against the connected Supabase project was run while preparing the pgTAP contract test. All nine contract assertions currently pass:
+
+- Exactly 15 application tables are present and RLS is enabled on all 15.
+- Neither `anon` nor `authenticated` has direct or inherited INSERT, UPDATE or DELETE privileges on those application tables.
+- Anonymous execution is denied for the customer quote/create/tracking and rider-application RPCs.
+- Authenticated customer and rider lifecycle RPCs are executable by the authenticated role.
+- Dispatch assignment and rider approval are executable only by `service_role`, not by authenticated users.
+- The unique delivery quote idempotency index exists.
+- Delivery PIN storage and SMS notification-claim RPCs are not executable by client roles.
+
+The matching pgTAP test is committed at `supabase/tests/app_security_contract_test.sql`. The connected database does not currently have the pgTAP extension installed, so the pgTAP file itself has not been run in this project. The live catalog check above validates the same privilege/index predicates without changing database state. It does not test row ownership with real customer/rider JWTs or replace the controlled end-to-end pilot.
