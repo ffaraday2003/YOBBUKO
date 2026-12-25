@@ -28,6 +28,7 @@ jobs:
           cache-dependency-path: apps/mobile/package.json
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+      - run: npx expo export --platform android
 
   admin-check:
     runs-on: ubuntu-latest
