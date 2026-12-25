@@ -82,8 +82,13 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("ORANGE_CLIENT_SECRET") &&
     senderAddress === "tel:+2210000"
   );
-  const notificationSchedulerConfigured =
-    Deno.env.get("YOBBUKO_NOTIFICATION_SCHEDULER_ENABLED") === "true";
+  const { data: schedulerReady, error: schedulerError } = await admin.rpc(
+    "yobbuko_notification_scheduler_ready",
+  );
+  if (schedulerError || typeof schedulerReady !== "boolean") {
+    return respond({ error: "Notification scheduler readiness data unavailable" }, 500);
+  }
+  const notificationSchedulerConfigured = schedulerReady;
   const zoneCount = zoneIds.length;
   const approvedRiderCount = approvedRiders.count ?? 0;
   const applicationCount = applicants.count ?? 0;
