@@ -202,18 +202,26 @@ function CustomerHome({ profile }: { profile: Profile }) {
     finally { setBusy(false); }
   }
   async function cancelDelivery(id: string) {
+    if (busy) return;
     Alert.alert('Annuler cette livraison ?', 'Cette action est disponible uniquement tant qu’aucun livreur n’a accepté la course.', [
       { text: 'Conserver', style: 'cancel' },
       { text: 'Annuler la livraison', style: 'destructive', onPress: () => {
-        setBusy(true); setMessage('');
+        setBusy(true);
+        setMessage('');
         void (async () => {
           try {
-            const { error } = await supabase.rpc('cancel_own_pending_delivery', { p_delivery_id: id, p_reason: 'Annulée par le client' });
+            const { error } = await supabase.rpc('cancel_own_pending_delivery', {
+              p_delivery_id: id,
+              p_reason: 'Annulée par le client'
+            });
             if (error) throw error;
             setMessage('Votre demande a été annulée.');
             await refresh();
-          } catch (e) { setMessage(errText(e)); }
-          finally { setBusy(false); }
+          } catch (e) {
+            setMessage(errText(e));
+          } finally {
+            setBusy(false);
+          }
         })();
       } }
     ]);
