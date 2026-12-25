@@ -44,7 +44,14 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/platform-readiness/index.ts
+      - name: Type-check every deployed Edge Function source
+        shell: bash
+        run: |
+          set -euo pipefail
+          for entrypoint in supabase/functions/*/index.ts; do
+            echo "Checking ${entrypoint}"
+            deno check "${entrypoint}"
+          done
 
   admin-check:
     runs-on: ubuntu-latest
