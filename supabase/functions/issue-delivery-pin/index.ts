@@ -33,7 +33,7 @@ async function getOrangeToken(clientId: string, clientSecret: string): Promise<s
   return data.access_token;
 }
 
-async function sendPinSms(admin: ReturnType<typeof createClient>, phone: string, pin: string, reference: string) {
+async function sendPinSms(reserveSmsSlot: () => Promise<{ data: unknown; error: unknown }>, phone: string, pin: string, reference: string) {
   const clientId = Deno.env.get("ORANGE_CLIENT_ID");
   const clientSecret = Deno.env.get("ORANGE_CLIENT_SECRET");
   const senderAddress = Deno.env.get("ORANGE_SMS_SENDER_ADDRESS");
@@ -48,8 +48,8 @@ async function sendPinSms(admin: ReturnType<typeof createClient>, phone: string,
     return { sent: false, reason: "customer_phone_unavailable" };
   }
 
-  const { data: sendAt, error: rateError } = await admin.rpc("reserve_orange_sms_slot");
-  if (rateError || !sendAt) return { sent: false, reason: "sms_rate_limiter_unavailable" };
+  const { data: sendAt, error: rateError } = await reserveSmsSlot();
+  if (rateError || typeof sendAt !== "string") return { sent: false, reason: "sms_rate_limiter_unavailable" };
   const waitMs = Math.max(0, Date.parse(sendAt) - Date.now());
   if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
 
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     let sms = { sent: false, reason: "customer_phone_unavailable" as string | null };
     if (profile?.phone_e164) {
       try {
-        sms = await sendPinSms(admin, profile.phone_e164, pin, delivery.public_reference);
+        sms = await sendPinSms(() => admin.rpc("reserve_orange_sms_slot"), profile.phone_e164, pin, delivery.public_reference);
       } catch (_smsError) {
         console.error("Delivery PIN was issued but SMS sending failed");
         sms = { sent: false, reason: "sms_provider_error" };
