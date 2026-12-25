@@ -153,14 +153,15 @@ function CustomerHome({ profile }: { profile: Profile }) {
       { text: 'Conserver', style: 'cancel' },
       { text: 'Annuler la livraison', style: 'destructive', onPress: () => {
         setBusy(true); setMessage('');
-        void supabase.rpc('cancel_own_pending_delivery', { p_delivery_id: id, p_reason: 'Annulée par le client' })
-          .then(async ({ error }) => {
+        void (async () => {
+          try {
+            const { error } = await supabase.rpc('cancel_own_pending_delivery', { p_delivery_id: id, p_reason: 'Annulée par le client' });
             if (error) throw error;
             setMessage('Votre demande a été annulée.');
             await refresh();
-          })
-          .catch(e => setMessage(errText(e)))
-          .finally(() => setBusy(false));
+          } catch (e) { setMessage(errText(e)); }
+          finally { setBusy(false); }
+        })();
       } }
     ]);
   }
