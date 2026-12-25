@@ -32,7 +32,7 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 **Do not apply these foundation migrations to an existing production project without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
 
 ## Database security tests
-The [application security contract test](supabase/tests/app_security_contract_test.sql) checks the 15 application tables for RLS, absence of direct client write grants, the intended authenticated customer/rider RPC surface, service-role-only dispatch/admin operations, delivery-quote idempotency, and server-only PIN/SMS functions.
+The [application security contract test](supabase/tests/app_security_contract_test.sql) checks the 15 application tables for RLS, absence of direct client write grants, the intended authenticated customer/rider RPC surface, service-role-only dispatch/admin operations, delivery-quote idempotency, and server-only PIN/SMS functions. The [delivery quote contract test](supabase/tests/delivery_quote_contract_test.sql) checks the Phase 1 fare examples, 15% commission / 85% rider split, and service-zone inside/boundary/outside spatial semantics.
 
 Run it against a disposable local Supabase database after applying the complete migration chain:
 
