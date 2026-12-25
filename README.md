@@ -10,7 +10,7 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Repository map
 - `apps/mobile/`: shared customer/rider mobile MVP.
 - `apps/admin/`: internal operations console.
-- `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [pilot scorecard template](docs/PILOT_SCORECARD_TEMPLATE.md), [Dakar boundary source and validation protocol](docs/DAKAR_BOUNDARY_DATA_SOURCE_AND_VALIDATION.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md), [Security Advisor disposition](docs/SUPABASE_SECURITY_ADVISOR_DISPOSITION_2026-12-25.md).
+- `docs/`: product, implementation, [controlled pilot test plan](docs/CONTROLLED_PILOT_TEST_PLAN.md), [pilot scorecard template](docs/PILOT_SCORECARD_TEMPLATE.md), [Dakar boundary source and validation protocol](docs/DAKAR_BOUNDARY_DATA_SOURCE_AND_VALIDATION.md), [mobile test checklist](docs/MOBILE_TEST_CHECKLIST.md), and [Supabase security review](docs/SUPABASE_SECURITY_REVIEW_2026-12-25.md), [Security Advisor disposition](docs/SUPABASE_SECURITY_ADVISOR_DISPOSITION_2026-12-25.md), and [provider remediation request](docs/SUPABASE_SUPPORT_POSTGIS_REQUEST.md).
 - `supabase/migrations/`: ordered SQL foundation and hardening migrations.
 - `supabase/tests/`: pgTAP database security-contract tests.
 - `supabase/functions/`: Edge Function source and environment-variable template.
@@ -34,14 +34,15 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Database security tests
 The [application security contract test](supabase/tests/app_security_contract_test.sql) checks the 15 application tables for RLS, absence of direct client write grants, the intended authenticated customer/rider RPC surface, service-role-only dispatch/admin operations, delivery-quote idempotency, and server-only PIN/SMS functions. The [delivery quote contract test](supabase/tests/delivery_quote_contract_test.sql) checks the Phase 1 fare examples, 15% commission / 85% rider split, and service-zone inside/boundary/outside spatial semantics.
 
-Run it against a disposable local Supabase database after applying the complete migration chain:
+Run it against a disposable local Supabase database after applying the complete migration chain. **The repository does not yet contain `supabase/config.toml`, so the local Supabase test harness is not ready to run from a clean checkout.** Bootstrap and review the local configuration with the Supabase CLI before running:
 
 ```sh
+supabase init
 supabase start
 supabase test db
 ```
 
-These checks do not validate row ownership for real JWT identities and do not remediate the separately tracked extension-owned PostGIS findings. Keep the test environment isolated from production data.
+Do not link this disposable test stack to the production project or apply test setup changes to production. These checks do not validate row ownership for real JWT identities and do not remediate the separately tracked extension-owned PostGIS/pg_net findings.
 
 ## Current integration status
 The mobile customer/rider MVP and responsive operations console are implemented on the `feature/mobile-mvp` branch and proposed in [Pull Request #1](https://github.com/ffaraday2003/YOBBUKO/pull/1). GitHub Actions validates Expo dependency alignment, resolved public Expo config, mobile TypeScript, Android/iOS JavaScript bundle exports, admin TypeScript and admin production build.
