@@ -7,6 +7,7 @@ Status: source identified; production geometry has **not** been downloaded, insp
 The ONDDL (Observatoire national de la Décentralisation et du Développement local) map page publishes a direct commune-boundary GeoJSON resource:
 
 - ONDDL map and source notes: https://onddl.sn/carte-collectivites/
+- ONDDL downloadable source catalogue: https://onddl.sn/decentralisation/gouvernance-proximite/
 - Direct commune-boundary GeoJSON: https://onddl.sn/wp-content/plugins/cartoia/assets/territories/admin4.geojson
 - ONDDL describes the commune contours as OpenStreetMap contributors / Geofabrik, extract dated 4 October 2026, under ODbL.
 - ONDDL says administrative attachments use its territorial directory.
