@@ -1,25 +1,39 @@
-# YOBBUKO mobile starter
+# YOBBUKO mobile app
 
-This Expo app is the first code scaffold for the customer/rider mobile experience.
+Expo / React Native application for the YOBBUKO customer and rider experiences on iOS and Android.
 
 ## Requirements
-- Node.js LTS
-- npm
-- Expo Go for a quick device preview, or native build tooling for device builds
+- Node.js 20 LTS and npm
+- Expo Go for a device preview, or native build tooling for device builds
 
 ## Setup
 1. Copy `.env.example` to `.env`.
-2. Set the Supabase project URL and public anon key for a dedicated development/staging project.
+2. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the YOBBUKO Supabase project.
 3. Install dependencies with `npm install`.
 4. Run `npm start` and scan the QR code with Expo Go.
 
-## Current state
-- French-first YOBBUKO branding and initial home screens.
-- Customer/rider experience switch for UI development only.
-- Basic tab navigation placeholders.
-- Optional Supabase client initialization from public environment variables.
+## Implemented
+- French-first YOBBUKO mobile shell.
+- Phone-number OTP sign-in and verification using Supabase Auth.
+- Persistent mobile auth sessions using AsyncStorage and foreground token refresh.
+- Profile and role loaded from the protected `profiles` table; the app does not expose a client-side role switch.
+- Customer delivery history from the authenticated user's own records.
+- Rider application through the server-side `apply_as_rider` RPC.
+- Rider approval status and online/offline availability through the server-side `set_rider_availability` RPC.
+- Rider delivery actions through server-side accept, reject, pickup and time-limited drop-off PIN RPCs.
+- Rider delivery completion never reads or exposes the stored PIN hash.
 
-## Not yet implemented
-Phone OTP screens and session restoration, server-backed profile/role authorization, delivery creation and fare quotes, live dispatch, GPS, push notifications, payments, production navigation and full accessibility/error states.
+## Configuration still required
+- Enable Supabase Phone Auth and configure a supported SMS provider or a verified Auth Send SMS Hook before real OTP sign-in can work. The separate Orange transactional-SMS Edge Function does not automatically configure Supabase Auth OTP delivery.
+- Add the YOBBUKO Supabase URL and publishable key to the local `.env`; never place service-role keys or provider secrets in the app.
+- Configure and validate Dakar service-zone boundaries and active fare rules before customers can request quotes.
+- Finish customer address/map selection, quote and booking screens, realtime tracking, payments, and the operations web console.
 
-The role switch is a prototype control, not a security boundary. Production roles must be loaded from trusted backend profile data and enforced server-side. Do not put service-role keys or provider secrets in this app.
+## Security notes
+- The role shown in the app is read from the database profile and is not user-selectable.
+- Rider approval, availability, dispatch acceptance, pickup and delivery completion are enforced by backend RPCs.
+- All customer/rider data access remains subject to Supabase RLS.
+- Do not accept live orders until SMS, zone/fare setup, payment providers, insurance, and operational/legal launch checks are complete.
+
+## Checks
+Run `npm run typecheck` from this directory.
