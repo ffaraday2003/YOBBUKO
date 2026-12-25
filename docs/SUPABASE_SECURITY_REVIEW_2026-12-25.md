@@ -1,59 +1,75 @@
 # Supabase security review — 25 December 2026
 
-Project: YOBBUKO staging/backend project.
+Project: YOBBUKO Supabase staging/backend project.
 
-## Critical live finding: PostGIS metadata table
+## Executive status
 
-The Supabase security advisor reports \`public.spatial_ref_sys\` with Row Level Security disabled. A read-only privilege inspection confirmed that both \`anon\` and \`authenticated\` currently have SELECT, INSERT and UPDATE privileges on this table.
+The live database has received additional hardening migrations and the notification worker is now scheduled. The main remaining database security finding is the PostGIS extension installed in `public`; Supabase Support must move it non-destructively because application tables depend on its spatial types.
 
-This is an exposed-schema table and should not remain writable by public client roles. Do not blindly enable RLS without an access plan: that would also block ordinary reads for clients relying on the current grants.
+## Applied database hardening
 
-### Proposed least-privilege remediation for review
+- Set an empty, fixed `search_path` on 16 application SECURITY DEFINER functions that do not need implicit PostGIS resolution.
+- Set `search_path = public, extensions` on the four spatial RPCs: `assign_nearest_rider`, `get_delivery_tracking`, `quote_delivery`, and `update_rider_location`. Client roles have no CREATE privilege on either schema, preventing object shadowing by those roles.
+- Enabled `pg_net` in the `extensions` schema.
+- Added a private worker-token hash table and a SECURITY DEFINER verification RPC. The raw random token is stored in Supabase Vault; the hash table is not readable by client roles. Only `service_role` can execute the verification RPC.
+- Scheduled `yobbuko-notification-worker` through pg_cron once per minute. The Edge Function uses a custom internal token check before any privileged work. A negative test returned HTTP 401; the authorized scheduler request reached the worker.
 
-The application uses PostGIS server-side for spatial calculations. Confirm that client applications do not directly query \`spatial_ref_sys\`. If confirmed, revoke direct client access and enable RLS without client policies:
+The matching SQL migrations and Edge Function source are tracked under `supabase/migrations/` and `supabase/functions/yobbuko-notification-worker/`.
 
-\`\`\`sql
-REVOKE ALL ON TABLE public.spatial_ref_sys FROM anon, authenticated;
-ALTER TABLE public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;
-\`\`\`
+## RLS and direct table access
 
-If client-side metadata reads are genuinely required, use a SELECT-only policy and grant SELECT explicitly; never grant client INSERT, UPDATE or DELETE.
+A live catalog check confirmed RLS is enabled on all 15 application tables. The only table in `public` without RLS is the extension-owned `public.spatial_ref_sys` table.
 
-**Not executed.** This is a production-impacting permission change and requires owner approval plus a staging regression test.
+A separate privilege check found no direct INSERT, UPDATE or DELETE grants for `anon` or `authenticated` on application tables. The exception is `public.spatial_ref_sys`, whose owner is `supabase_admin`; client roles still have write grants there because PostGIS created the table in the exposed `public` schema.
 
-## Other advisor findings
+Do not keep retrying ordinary REVOKE or ALTER TABLE RLS statements against this extension-owned table. The project SQL role is not its owner, and previous revocations did not change the effective ACLs.
 
-- \`delivery_sms_notifications\` and \`orange_sms_rate_limit\` have RLS enabled and no policies. A read-only privilege inspection confirmed no direct SELECT, INSERT or UPDATE privileges for \`anon\` or \`authenticated\`. Keep these tables inaccessible to client roles; service-role/Edge Function access should be reviewed separately.
-- PostGIS is installed in the \`public\` schema. Moving an extension is a separate migration and may affect function/type references; do not move it without dependency analysis.
-- The advisor flags PostGIS \`st_estimatedextent\` overloads as SECURITY DEFINER and executable by client roles. Review extension ownership and grants before changing them; do not revoke extension function privileges blindly.
-- The advisor flags application SECURITY DEFINER RPCs callable by authenticated users. This is not automatically a vulnerability: these RPCs may be the intended API boundary. Review each function body for explicit \`auth.uid()\`, role checks, ownership constraints, safe search_path, and restricted grants before changing execution privileges.
+## Remaining critical PostGIS remediation
 
-## Verification and release gates
+PostGIS 3.3.7 remains installed in `public`. The database contains geography/spatial columns used by delivery quotes, service-zone coverage, rider locations and dispatch.
 
-1. Confirm whether any client code directly queries \`spatial_ref_sys\`.
-2. Apply the proposed permission/RLS change in staging only after approval.
-3. Verify quote calculation, dispatch, delivery tracking and all PostGIS-dependent functions.
-4. Re-run Supabase security advisors and inspect grants/policies.
-5. Review each application SECURITY DEFINER function and its caller authorization.
-6. Keep service-role keys server-side only.
+Do not run `DROP EXTENSION postgis CASCADE` or attempt an ordinary `ALTER EXTENSION ... SET SCHEMA`. Dropping/recreating PostGIS would remove dependent spatial columns, indexes and objects. Supabase's documented path for an existing project with spatial columns is to contact Support and request an in-place move to `extensions`.
 
-This document records observed findings and proposed actions. No live database changes were made as part of this review.
+Official remediation: https://supabase.com/kb/troubleshooting/security-advisor-flags-spatial_ref_sys-and-other-postgis-objects-in-the-public-schema-f9d408
 
-## Follow-up function authorization review
+The spatial RPC search paths have been prepared for the move. After Support completes it:
+1. Confirm PostGIS is installed in `extensions`.
+2. Confirm all existing geography columns, indexes, service-zone coverage, quote calculations, dispatch and tracking still work.
+3. Re-run the Security Advisor; the `spatial_ref_sys`, extension-in-public and PostGIS `st_estimatedextent` findings should disappear.
+4. Recycle application connection pools so they no longer look for `public.spatial_ref_sys`.
 
-A live catalog inspection of the 12 application SECURITY DEFINER RPCs listed by the advisor confirmed:
+The remaining PostGIS findings are not fixed yet.
 
-- All 12 deny EXECUTE to \`anon\` and grant EXECUTE to \`authenticated\`.
-- All 12 application functions explicitly obtain \`auth.uid()\` and enforce identity, ownership or rider-role checks before changing or returning delivery data.
-- \`get_delivery_tracking\` limits access to the delivery's customer or assigned rider and suppresses rider coordinates older than two minutes.
-- \`confirm_delivery_dropoff\` checks that the caller is the assigned rider, requires a valid unexpired PIN, and caps failed attempts at five.
-- \`create_delivery_from_quote\` binds the quote to the authenticated customer and rejects used or expired quotes.
-- The inspected functions use fixed search paths. Most use \`public\`; two use an empty search path and schema-qualified objects. The PostGIS dropoff function uses \`public, extensions\`.
+## SECURITY DEFINER RPC findings
 
-The \`anon\` and \`authenticated\` roles do not have CREATE privilege on either \`public\` or \`extensions\`, reducing the risk of object-shadowing by those client roles.
+The advisor still reports authenticated execution of 12 customer/rider application RPCs. These are intentionally used as the authenticated API boundary and are not safe to blanket-revoke without breaking customer/rider workflows. The inspected functions apply caller identity, ownership, role or delivery-state checks. Keep reviewing them as code changes; the advisor warning alone is not proof of an exploit.
 
-These checks reduce concern that the advisor's authenticated SECURITY DEFINER warnings are automatically exploitable, but they are not a full penetration test. Continue to review every privileged RPC, admin RPC and Edge Function, including all nested function calls and table grants. Do not blanket-revoke authenticated EXECUTE: the app intentionally uses these RPCs as its authenticated API.
+The three PostGIS `st_estimatedextent` overloads are extension-owned and their warnings remain until PostGIS is moved out of `public`.
 
-## Mobile input safety fix
+## SMS notification worker: scheduled, awaiting provider secrets
 
-The customer app now clears an existing quote whenever coordinates or order details are edited, preventing a quote for old coordinates from being submitted with newly edited address labels or recipient information. It also validates latitude and longitude ranges before requesting a new quote. OTP network failures now restore the login button instead of leaving the form in a busy state.
+The worker is deployed and the once-per-minute cron job is active. Its internal-token authorization was tested: an invalid token received HTTP 401.
+
+The authorized worker request currently returns HTTP 503 because these Edge Function environment variables are absent in the production runtime:
+- `ORANGE_CLIENT_ID`
+- `ORANGE_CLIENT_SECRET`
+- `ORANGE_SMS_SENDER_ADDRESS` (expected value: `tel:+2210000`)
+
+Set these values in Supabase Dashboard → Edge Functions → Secrets. Do not put provider credentials in GitHub or chat. `ORANGE_SMS_SENDER_NAME` is optional and, if used, must meet Orange's sender-name format/approval requirements.
+
+Until the required variables are set, OTP SMS and delivery-status SMS cannot be confirmed working. The notification queue was empty during the latest inspection; no queued delivery messages were lost in that check. After adding secrets, verify the worker returns success and run a real, consented test SMS. Orange account credit/bundle and sender approval still need live verification.
+
+## Performance and health
+
+- Supabase health advisor returned no issues.
+- Performance advisor reported 18 unused-index informational notices. These are expected on a low-traffic/prelaunch database; do not drop indexes needed for delivery lookup, dispatch, financial records or spatial queries solely because they have not yet been used.
+- Security advisor still reports the PostGIS findings described above and authenticated execution of the intended application RPCs.
+
+## Release gates
+
+1. Supabase Support completes the non-destructive PostGIS move and spatial regression tests pass.
+2. Add the three missing Orange secrets in the Supabase Dashboard; verify OTP and delivery-status SMS using a real test number and confirm Orange credits/sender approval.
+3. Test the full customer-to-rider lifecycle: quote, create, dispatch, accept, pickup, PIN issue, PIN completion and notifications.
+4. Complete physical iOS/Android device tests and a controlled Dakar pilot.
+5. Keep the pull request in draft until these gates pass.
+
