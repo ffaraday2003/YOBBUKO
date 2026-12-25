@@ -188,6 +188,31 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
   }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
+    if (!rider?.is_available) return;
+    let active = true;
+    let subscription: Location.LocationSubscription | null = null;
+    Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 50 },
+      position => {
+        void supabase.rpc('update_rider_location', {
+          p_lat: position.coords.latitude,
+          p_lng: position.coords.longitude
+        }).then(({ error }) => {
+          if (error && active) setMessage('Mise à jour GPS impossible : ' + errText(error));
+        });
+      }
+    ).then(next => {
+      if (active) subscription = next;
+      else next.remove();
+    }).catch(error => {
+      if (active) setMessage('Suivi GPS indisponible : ' + errText(error));
+    });
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, [rider?.is_available, profile.id]);
+  useEffect(() => {
     const channel = supabase.channel('rider-assignments-' + profile.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries', filter: 'rider_id=eq.' + profile.id }, () => { void refresh().catch(e => setMessage(errText(e))); })
       .subscribe();
