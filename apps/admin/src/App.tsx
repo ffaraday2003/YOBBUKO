@@ -31,7 +31,7 @@ function Login({ onMessage }: { onMessage: (v: string) => void }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   async function send() {
-    if (!/^\\+[1-9]\\d{7,14}$/.test(phone.trim())) return onMessage('Saisissez un numéro au format international.');
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return onMessage('Saisissez un numéro au format international.');
     setBusy(true); onMessage('');
     try {
       const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
@@ -44,7 +44,7 @@ function Login({ onMessage }: { onMessage: (v: string) => void }) {
     }
   }
   async function verify() {
-    if (!/^\\d{6}$/.test(otp.trim())) return onMessage('Le code doit contenir 6 chiffres.');
+    if (!/^\d{6}$/.test(otp.trim())) return onMessage('Le code doit contenir 6 chiffres.');
     setBusy(true); onMessage('');
     try {
       const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
