@@ -31,19 +31,29 @@ function Login({ onMessage }: { onMessage: (v: string) => void }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   async function send() {
-    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return onMessage('Saisissez un numéro au format international.');
+    if (!/^\\+[1-9]\\d{7,14}$/.test(phone.trim())) return onMessage('Saisissez un numéro au format international.');
     setBusy(true); onMessage('');
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
-    setBusy(false);
-    if (error) return onMessage(error.message);
-    setSent(true); onMessage('Code envoyé. Vérifiez votre téléphone.');
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
+      if (error) throw error;
+      setSent(true); onMessage('Code envoyé. Vérifiez votre téléphone.');
+    } catch (e) {
+      onMessage(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function verify() {
-    if (!/^\d{6}$/.test(otp.trim())) return onMessage('Le code doit contenir 6 chiffres.');
+    if (!/^\\d{6}$/.test(otp.trim())) return onMessage('Le code doit contenir 6 chiffres.');
     setBusy(true); onMessage('');
-    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
-    setBusy(false);
-    if (error) onMessage(error.message);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: otp.trim(), type: 'sms' });
+      if (error) throw error;
+    } catch (e) {
+      onMessage(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   }
   return <main className="login-wrap">
     <div className="login-card">
