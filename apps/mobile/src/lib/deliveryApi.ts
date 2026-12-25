@@ -27,8 +27,17 @@ export async function createDelivery(input: DeliveryInput, quoteId: string) {
   });
   if (error) throw error;
   if (!data?.delivery_id) throw new Error('La livraison n’a pas pu être créée.');
-  const { error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
-  return { ...data, dispatchWarning: dispatchError?.message ?? null };
+  const { data: dispatchData, error: dispatchError } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: data.delivery_id } });
+  return {
+    ...data,
+    dispatchWarning: dispatchError?.message ?? (dispatchData?.assigned === false ? dispatchData?.message || 'Aucun livreur disponible pour le moment.' : null)
+  };
+}
+
+export async function retryDeliveryDispatch(deliveryId: string) {
+  const { data, error } = await supabase.functions.invoke('dispatch-delivery', { body: { delivery_id: deliveryId } });
+  if (error) throw error;
+  return data as { ok: boolean; assigned: boolean; status: string; message?: string };
 }
 
 export async function listCustomerDeliveries(customerId: string): Promise<Delivery[]> {
