@@ -12,6 +12,8 @@ on:
     paths:
       - "apps/mobile/**"
       - "apps/admin/**"
+      - "supabase/functions/**"
+      - "supabase/tests/**"
       - ".github/workflows/mobile-checks.yml"
 
 jobs:
