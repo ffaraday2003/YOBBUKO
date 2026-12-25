@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -81,6 +81,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const authGeneration = useRef(0);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase.from('profiles').select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
@@ -89,7 +90,7 @@ export default function App() {
       await supabase.auth.signOut();
       throw new Error('Ce compte ne dispose pas des droits administrateur.');
     }
-    setProfile(data as Profile);
+    return data as Profile;
   }, []);
 
   const refresh = useCallback(async () => {
@@ -120,28 +121,36 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    supabase.auth.getSession().then(async ({ data, error }) => {
-      if (!alive) return;
-      if (error) throw error;
-      setSession(data.session);
-      if (data.session?.user) {
-        try { await loadProfile(data.session.user.id); }
-        catch (e) { if (alive) setMessage(errorMessage(e)); }
-      }
-      if (alive) setLoading(false);
-    }).catch(e => {
-      if (!alive) return;
-      setMessage(errorMessage(e));
-      setSession(null);
-      setProfile(null);
-      setLoading(false);
-    });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      const generation = ++authGeneration.current;
       setSession(next);
-      if (!next) { setProfile(null); setDeliveries([]); setRiders([]); }
-      else if (alive) void loadProfile(next.user.id).catch(e => setMessage(errorMessage(e)));
+      setMessage('');
+      if (!next) {
+        setProfile(null);
+        setDeliveries([]);
+        setRiders([]);
+        setProfiles({});
+        setAudit([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      void loadProfile(next.user.id).then(nextProfile => {
+        if (!alive || generation !== authGeneration.current) return;
+        setProfile(nextProfile);
+      }).catch(e => {
+        if (!alive || generation !== authGeneration.current) return;
+        setProfile(null);
+        setMessage(errorMessage(e));
+      }).finally(() => {
+        if (alive && generation === authGeneration.current) setLoading(false);
+      });
     });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
+    return () => {
+      alive = false;
+      authGeneration.current += 1;
+      listener.subscription.unsubscribe();
+    };
   }, [loadProfile]);
 
   useEffect(() => { if (profile) void refresh(); }, [profile, refresh]);
