@@ -65,6 +65,8 @@ Status: prepared for internal QA; not evidence that the tests have been executed
 
 ## Current known blockers
 
+- The live project currently has zero service-zone rows, zero fare-rule rows and zero rider profiles. Customer quoting/booking therefore cannot complete until the operator defines and activates the Dakar service boundary and approved tariff, then onboards and approves test riders. Do not invent or activate a production tariff or service polygon from assumptions.
 - Orange SMS provider secrets and sender/account readiness are not yet verified in the Edge Function runtime.
-- Supabase Support's non-destructive PostGIS move remains outstanding.
-- No end-to-end customer/rider pilot is claimed complete by this document.
+- Supabase Support's non-destructive PostGIS move remains outstanding; `public.spatial_ref_sys` is still the critical Security Advisor finding.
+- Physical device and end-to-end customer/rider pilot tests have not been executed. This document is a procedure, not evidence of successful tests.
+- EAS build profiles now include the project's public Supabase URL and publishable key. The restricted Google Maps Android key and Expo/EAS project credentials still need to be available in the build environment.
