@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Linking, KeyboardAvoidingView, Platform, SafeAreaView,
+  ActivityIndicator, Alert, Linking, KeyboardAvoidingView, Platform, SafeAreaView,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import * as Location from 'expo-location';
@@ -148,6 +148,23 @@ function CustomerHome({ profile }: { profile: Profile }) {
     } catch (e) { setMessage(errText(e)); }
     finally { setBusy(false); }
   }
+  async function cancelDelivery(id: string) {
+    Alert.alert('Annuler cette livraison ?', 'Cette action est disponible uniquement tant qu’aucun livreur n’a accepté la course.', [
+      { text: 'Conserver', style: 'cancel' },
+      { text: 'Annuler la livraison', style: 'destructive', onPress: () => {
+        setBusy(true); setMessage('');
+        void supabase.rpc('cancel_own_pending_delivery', { p_delivery_id: id, p_reason: 'Annulée par le client' })
+          .then(async ({ error }) => {
+            if (error) throw error;
+            setMessage('Votre demande a été annulée.');
+            await refresh();
+          })
+          .catch(e => setMessage(errText(e)))
+          .finally(() => setBusy(false));
+      } }
+    ]);
+  }
+
   async function retryDispatch(id: string) {
     setBusy(true); setMessage('');
     try {
@@ -195,7 +212,10 @@ function CustomerHome({ profile }: { profile: Profile }) {
           </> : <Text style={s.help}>Position du livreur momentanément indisponible ou trop ancienne.</Text>}
         </View>}
         <View style={s.orderBottom}><Text style={s.help}>{new Date(o.created_at).toLocaleString('fr-FR')}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text></View>
-        {o.status === 'pending' && <Button title="Relancer la recherche d’un livreur" onPress={() => retryDispatch(o.id)} secondary busy={busy} />}
+        {o.status === 'pending' && <>
+          <Button title="Relancer la recherche d’un livreur" onPress={() => retryDispatch(o.id)} secondary busy={busy} />
+          <Button title="Annuler la livraison" onPress={() => cancelDelivery(o.id)} danger busy={busy} />
+        </>}
         {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Code de remise : ' + pins[o.id] : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
       </View>)}
       <Button title="Actualiser" onPress={() => refresh().catch(e => setMessage(errText(e)))} secondary />
