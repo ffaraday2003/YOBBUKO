@@ -27,8 +27,10 @@ Use a Supabase staging project and test accounts only. Do not create real custom
 5. Confirm foreground GPS updates are recorded while the rider screen is active.
 6. Accept an assigned offer or reject it; verify the delivery is returned to dispatch appropriately.
 7. Confirm pickup.
-8. Enter the customer's delivery PIN and complete the delivery.
-9. Confirm rider availability and customer delivery history update.
+8. If two deliveries are simultaneously in `picked_up`, enter a different PIN in each card and confirm the inputs remain independent.
+9. Enter the customer's delivery PIN for the selected delivery and complete it; verify a wrong PIN does not advance the status.
+10. Simulate a temporary profile-query failure on rider login and confirm the screen shows a retry action instead of an endless spinner.
+11. Confirm rider availability and customer delivery history update.
 
 ## Admin console flow
 1. Run \`npm install\` and \`npm run dev\` from \`apps/admin\`.
