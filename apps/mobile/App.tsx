@@ -201,13 +201,27 @@ function CustomerHome({ profile }: { profile: Profile }) {
       return;
     }
     setBusy(true); setMessage('');
+    let created: Awaited<ReturnType<typeof createDelivery>>;
     try {
-      const result = await createDelivery(input, quote.quote_id);
-      setQuote(null);
-      setMessage(result.dispatchWarning ? 'Demande créée. L’attribution sera relancée par les opérations.' : 'Demande créée. Recherche d’un livreur en cours.');
+      created = await createDelivery(input, quote.quote_id);
+    } catch (e) {
+      setMessage(errText(e));
+      setBusy(false);
+      return;
+    }
+    // Creation is committed before refreshing the history. Never present a
+    // refresh failure as a failed order, which could prompt a duplicate request.
+    setQuote(null);
+    setMessage(created.dispatchWarning
+      ? 'Demande créée. Aucun livreur n’a encore été confirmé. Relancez la recherche depuis « Mes livraisons ».'
+      : 'Demande créée. Recherche d’un livreur en cours.');
+    try {
       await refresh();
-    } catch (e) { setMessage(errText(e)); }
-    finally { setBusy(false); }
+    } catch {
+      setMessage(current => current + ' Votre demande est enregistrée ; actualisez « Mes livraisons » pour voir son statut.');
+    } finally {
+      setBusy(false);
+    }
   }
   async function cancelDelivery(id: string) {
     if (busy) return;
