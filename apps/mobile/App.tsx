@@ -340,10 +340,17 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
 
   async function apply() {
     setBusy(true); setMessage('');
-    const { error } = await supabase.rpc('apply_as_rider', { p_vehicle_type: 'motorcycle' });
-    if (error) setMessage(errText(error));
-    else { setMessage('Candidature envoyée. Elle sera examinée par l’équipe YOBBUKO.'); await onProfileChanged(); await refresh(); }
-    setBusy(false);
+    try {
+      const { error } = await supabase.rpc('apply_as_rider', { p_vehicle_type: 'motorcycle' });
+      if (error) throw error;
+      setMessage('Candidature envoyée. Elle sera examinée par l’équipe YOBBUKO.');
+      await onProfileChanged();
+      await refresh();
+    } catch (e) {
+      setMessage(errText(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function availability() {
     setBusy(true); setMessage('');
