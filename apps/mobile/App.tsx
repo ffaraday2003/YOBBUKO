@@ -273,7 +273,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
           <Button title="Relancer la recherche d’un livreur" onPress={() => retryDispatch(o.id)} secondary busy={busy} />
           <Button title="Annuler la livraison" onPress={() => cancelDelivery(o.id)} danger busy={busy} />
         </>}
-        {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Code de remise : ' + pins[o.id] : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
+        {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Réessayer l’envoi du code de remise' : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
       </View>)}
       <Button title="Actualiser" onPress={() => refresh().catch(e => setMessage(errText(e)))} secondary />
     </Card>
