@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
-import { createDelivery, issueDeliveryPin, listCustomerDeliveries, listRiderDeliveries, requestQuote } from './src/lib/deliveryApi';
+import { createDelivery, issueDeliveryPin, listCustomerDeliveries, listRiderDeliveries, requestQuote, retryDeliveryDispatch } from './src/lib/deliveryApi';
 import type { Delivery, Profile, Quote } from './src/types';
 
 const C = { navy: '#142B3B', teal: '#12A89D', paper: '#F4F7F6', ink: '#203846', muted: '#647783', line: '#DCE6E4', white: '#FFFFFF' };
@@ -132,6 +132,16 @@ function CustomerHome({ profile }: { profile: Profile }) {
     } catch (e) { setMessage(errText(e)); }
     finally { setBusy(false); }
   }
+  async function retryDispatch(id: string) {
+    setBusy(true); setMessage('');
+    try {
+      const result = await retryDeliveryDispatch(id);
+      setMessage(result.assigned ? 'Un livreur a été proposé. En attente de son acceptation.' : 'Aucun livreur disponible pour le moment. Vous pourrez relancer la recherche.');
+      await refresh();
+    } catch (e) { setMessage(errText(e)); }
+    finally { setBusy(false); }
+  }
+
   async function makePin(id: string) {
     setBusy(true); setMessage('');
     try {
@@ -163,6 +173,7 @@ function CustomerHome({ profile }: { profile: Profile }) {
         <View style={s.orderTop}><Text style={s.orderRef}>{o.public_reference}</Text><Text style={s.pill}>{statuses[o.status] || o.status}</Text></View>
         <Text style={s.orderAddress}>{o.pickup_label}  →  {o.dropoff_label}</Text>
         <View style={s.orderBottom}><Text style={s.help}>{new Date(o.created_at).toLocaleString('fr-FR')}</Text><Text style={s.orderPrice}>{money(o.quoted_fare_xof)}</Text></View>
+        {o.status === 'pending' && <Button title="Relancer la recherche d’un livreur" onPress={() => retryDispatch(o.id)} secondary busy={busy} />}
         {['assigned', 'accepted'].includes(o.status) && <Button title={pins[o.id] ? 'Code de remise : ' + pins[o.id] : 'Générer le code de remise'} onPress={() => makePin(o.id)} secondary busy={busy} />}
       </View>)}
       <Button title="Actualiser" onPress={() => refresh().catch(e => setMessage(errText(e)))} secondary />
