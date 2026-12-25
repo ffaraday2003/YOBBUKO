@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "YOBBUKO",
+    "slug": "yobbuko",
+    "scheme": "yobbuko",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "sn.yobbuko.app" },
+    "android": { "package": "sn.yobbuko.app" }
+  }
+}
