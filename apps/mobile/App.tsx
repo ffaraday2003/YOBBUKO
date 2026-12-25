@@ -98,9 +98,14 @@ function CustomerHome({ profile }: { profile: Profile }) {
 
   async function refresh() {
     const request = ++refreshSequence.current;
-    const latestOrders = await listCustomerDeliveries(profile.id);
-    // Realtime events and manual refreshes can overlap; only the newest result wins.
-    if (request === refreshSequence.current) setOrders(latestOrders);
+    try {
+      const latestOrders = await listCustomerDeliveries(profile.id);
+      // Realtime events and manual refreshes can overlap; only the newest result wins.
+      if (request === refreshSequence.current) setOrders(latestOrders);
+    } catch (error) {
+      // An obsolete request must not surface an error after a newer refresh succeeds.
+      if (request === refreshSequence.current) throw error;
+    }
   }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
   useEffect(() => {
@@ -323,15 +328,19 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
 
   async function refresh() {
     const request = ++refreshSequence.current;
-    const [rr, dd] = await Promise.all([
-      supabase.from('rider_profiles').select('is_approved,is_available,vehicle_type').eq('user_id', profile.id).maybeSingle(),
-      listRiderDeliveries(profile.id)
-    ]);
-    if (rr.error) throw rr.error;
-    // Ignore older snapshots if a realtime event triggered a newer refresh.
-    if (request === refreshSequence.current) {
-      setRider(rr.data);
-      setOrders(dd);
+    try {
+      const [rr, dd] = await Promise.all([
+        supabase.from('rider_profiles').select('is_approved,is_available,vehicle_type').eq('user_id', profile.id).maybeSingle(),
+        listRiderDeliveries(profile.id)
+      ]);
+      if (rr.error) throw rr.error;
+      // Ignore older snapshots if a realtime event triggered a newer refresh.
+      if (request === refreshSequence.current) {
+        setRider(rr.data);
+        setOrders(dd);
+      }
+    } catch (error) {
+      if (request === refreshSequence.current) throw error;
     }
   }
   useEffect(() => { void refresh().catch(e => setMessage(errText(e))); }, [profile.id]);
