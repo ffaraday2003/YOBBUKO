@@ -65,6 +65,21 @@ Until the required variables are set, OTP SMS and delivery-status SMS cannot be 
 - Performance advisor reported 18 unused-index informational notices. These are expected on a low-traffic/prelaunch database; do not drop indexes needed for delivery lookup, dispatch, financial records or spatial queries solely because they have not yet been used.
 - Security advisor still reports the PostGIS findings described above and authenticated execution of the intended application RPCs.
 
+## Delivery creation retry safety
+
+The live database now records the originating quote on each delivery through
+`deliveries.source_quote_id`, with a unique partial index preventing more than
+one delivery from being created from the same quote. The
+`create_delivery_from_quote` RPC locks the customer's quote row and, when it
+has already been consumed, returns the original delivery to that same customer
+instead of creating another one. The mobile client also retries dispatch for
+the recovered delivery; the dispatch endpoint checks the current delivery state
+before attempting a new assignment.
+
+This protects the customer flow against a lost RPC response and a retry with
+the same quote. It does not replace device-level lifecycle testing or validate
+the external SMS provider.
+
 ## Release gates
 
 1. Supabase Support completes the non-destructive PostGIS move and spatial regression tests pass.
