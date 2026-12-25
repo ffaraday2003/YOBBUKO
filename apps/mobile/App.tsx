@@ -440,26 +440,47 @@ export default function App() {
   const [error, setError] = useState('');
 
   async function loadProfile(userId: string) {
-    const { data, error: e } = await supabase.from('profiles').select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
-    if (e) { setError(e.message); return; }
-    if (!data) { setError('Profil introuvable. Contactez le support YOBBUKO.'); return; }
-    setProfile(data as Profile); setView(data.role === 'rider' ? 'rider' : 'customer'); setError('');
+    const { data, error: e } = await supabase.from('profiles')
+      .select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
+    if (e) throw e;
+    if (!data) throw new Error('Profil introuvable. Contactez le support YOBBUKO.');
+    setProfile(data as Profile);
+    setView(data.role === 'rider' ? 'rider' : 'customer');
+    setError('');
   }
   useEffect(() => {
     if (!isSupabaseConfigured) { setLoading(false); return; }
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      if (data.session?.user) void loadProfile(data.session.user.id).finally(() => setLoading(false));
-      else setLoading(false);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+    let generation = 0;
+    const applySession = (next: any) => {
+      const current = ++generation;
       setSession(next);
-      if (next?.user) { setLoading(true); setTimeout(() => { if (mounted) void loadProfile(next.user.id).finally(() => setLoading(false)); }, 0); }
-      else { setProfile(null); setLoading(false); }
-    });
-    return () => { mounted = false; listener.subscription.unsubscribe(); };
+      setError('');
+      if (!next?.user) {
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      // Keep Supabase queries outside the auth callback to avoid auth-lock contention.
+      setTimeout(() => {
+        if (!mounted || current !== generation) return;
+        void loadProfile(next.user.id).catch(e => {
+          if (mounted && current === generation) {
+            setProfile(null);
+            setError(errText(e));
+          }
+        }).finally(() => {
+          if (mounted && current === generation) setLoading(false);
+        });
+      }, 0);
+    };
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => applySession(next));
+    return () => {
+      mounted = false;
+      generation += 1;
+      listener.subscription.unsubscribe();
+    };
   }, []);
   async function refreshProfile() { if (session?.user?.id) await loadProfile(session.user.id); }
   async function signOut() {
