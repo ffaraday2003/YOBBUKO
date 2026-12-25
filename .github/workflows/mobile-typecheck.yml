@@ -1,18 +1,20 @@
-name: YOBBUKO mobile typecheck
+name: YOBBUKO application checks
 
 on:
   pull_request:
     paths:
       - "apps/mobile/**"
+      - "apps/admin/**"
       - ".github/workflows/mobile-typecheck.yml"
   push:
     branches: ["main"]
     paths:
       - "apps/mobile/**"
+      - "apps/admin/**"
       - ".github/workflows/mobile-typecheck.yml"
 
 jobs:
-  typecheck:
+  mobile-typecheck:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,3 +28,19 @@ jobs:
           cache-dependency-path: apps/mobile/package.json
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+
+  admin-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/admin/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
