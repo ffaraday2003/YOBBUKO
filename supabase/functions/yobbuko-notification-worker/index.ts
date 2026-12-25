@@ -73,8 +73,12 @@ Deno.serve(async (req: Request) => {
       hasSenderAddress: !!senderAddress,
       senderAddressValid: senderAddress === "tel:+2210000",
     };
-    console.error("Orange SMS configuration check failed", configuration);
-    return json({ error: "Orange SMS is not fully configured" }, 503);
+    console.warn("Orange SMS is not configured; worker skipped this cycle", configuration);
+    // This is an expected operational pause, not a failed worker execution.
+    // Returning 200 prevents the once-per-minute scheduler from generating
+    // a continuous 5xx health alert while credentials are intentionally absent.
+    // No queue item is claimed and no SMS is attempted in this branch.
+    return json({ ok: false, blocked: "orange_sms_not_configured", examined: 0, sent: 0, skipped: 0, failed: 0 }, 200);
   }
   if (senderName && !/^[A-Za-z0-9 ]{1,11}$/.test(senderName)) {
     return json({ error: "Orange sender name is invalid" }, 503);
