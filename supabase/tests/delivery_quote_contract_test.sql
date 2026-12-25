@@ -8,7 +8,7 @@
 -- activate or depend on any live service-zone or fare-rule records.
 
 begin;
-select plan(12);
+select plan(13);
 
 -- Approved Phase 1 pilot tariff:
 -- max(900, 200 + ceil(distance_km * 140)), XOF.
