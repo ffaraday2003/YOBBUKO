@@ -130,7 +130,8 @@ function CustomerHome({ profile }: { profile: Profile }) {
 
   async function getQuote() {
     if (!input.pickupLabel || !input.dropoffLabel) return setMessage('Renseignez les adresses de retrait et de destination.');
-    if (!pLat || !pLng || !dLat || !dLng || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
+    if (!pLat.trim() || !pLng.trim() || !dLat.trim() || !dLng.trim() || ![input.pickupLat, input.pickupLng, input.dropoffLat, input.dropoffLng].every(Number.isFinite)) return setMessage('Ajoutez les coordonnées GPS des deux points. La sélection sur carte sera intégrée avec le fournisseur cartographique.');
+    if (input.pickupLat < -90 || input.pickupLat > 90 || input.dropoffLat < -90 || input.dropoffLat > 90 || input.pickupLng < -180 || input.pickupLng > 180 || input.dropoffLng < -180 || input.dropoffLng > 180) return setMessage('Les coordonnées GPS sont invalides. Vérifiez les latitudes (-90 à 90) et longitudes (-180 à 180).');
     if (recipientPhone && !/^\+[1-9]\d{7,14}$/.test(recipientPhone)) return setMessage('Le téléphone du destinataire doit être au format international.');
     setBusy(true); setMessage('');
     try { setQuote(await requestQuote(input)); setMessage('Devis calculé par le serveur. Il expire dans 10 minutes.'); }
@@ -191,14 +192,14 @@ function CustomerHome({ profile }: { profile: Profile }) {
     <Card title="Nouvelle livraison">
       <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
       <Button title="Utiliser ma position actuelle pour le retrait" onPress={useLocation} secondary />
-      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={setPLat} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={setPLng} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
+      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
       <Field label="ADRESSE DE DESTINATION" value={dropoff} onChangeText={v => { setDropoff(v); setQuote(null); }} placeholder="Ex. Mermoz, près de la pharmacie" />
-      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE DESTINATION" value={dLat} onChangeText={setDLat} placeholder="14.7060" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE DESTINATION" value={dLng} onChangeText={setDLng} placeholder="-17.4750" keyboardType="decimal-pad" /></View></View>
+      <View style={s.coords}><View style={s.coord}><Field label="LATITUDE DESTINATION" value={dLat} onChangeText={v => { setDLat(v); setQuote(null); }} placeholder="14.7060" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE DESTINATION" value={dLng} onChangeText={v => { setDLng(v); setQuote(null); }} placeholder="-17.4750" keyboardType="decimal-pad" /></View></View>
       <Text style={s.label}>TYPE DE COLIS</Text>
       <View style={s.choices}>{([{ key: 'small_parcel', label: 'Petit colis' }, { key: 'document', label: 'Document' }, { key: 'medium_parcel', label: 'Colis moyen' }] as const).map(x => <TouchableOpacity key={x.key} onPress={() => { setCategory(x.key); setQuote(null); }} style={[s.choice, category === x.key && s.choiceOn]}><Text style={[s.choiceText, category === x.key && s.choiceTextOn]}>{x.label}</Text></TouchableOpacity>)}</View>
-      <Field label="NOM DU DESTINATAIRE (FACULTATIF)" value={recipient} onChangeText={setRecipient} placeholder="Nom du destinataire" />
-      <Field label="TÉLÉPHONE DU DESTINATAIRE (FACULTATIF)" value={recipientPhone} onChangeText={setRecipientPhone} placeholder="+221771234567" keyboardType="phone-pad" />
-      <Field label="INSTRUCTIONS (FACULTATIF)" value={note} onChangeText={setNote} placeholder="Repère, étage, précisions utiles" multiline />
+      <Field label="NOM DU DESTINATAIRE (FACULTATIF)" value={recipient} onChangeText={v => { setRecipient(v); setQuote(null); }} placeholder="Nom du destinataire" />
+      <Field label="TÉLÉPHONE DU DESTINATAIRE (FACULTATIF)" value={recipientPhone} onChangeText={v => { setRecipientPhone(v); setQuote(null); }} placeholder="+221771234567" keyboardType="phone-pad" />
+      <Field label="INSTRUCTIONS (FACULTATIF)" value={note} onChangeText={v => { setNote(v); setQuote(null); }} placeholder="Repère, étage, précisions utiles" multiline />
       {quote ? <View style={s.quote}><Text style={s.help}>DEVIS SERVEUR · {Math.round(quote.distance_meters)} MÈTRES</Text><Text style={s.quotePrice}>{money(quote.fare_xof)}</Text><Text style={s.help}>Valable jusqu’à {new Date(quote.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</Text><Button title="Confirmer la demande" onPress={submit} busy={busy} /><Button title="Recalculer le devis" onPress={getQuote} secondary /></View> : <Button title="Calculer le prix" onPress={getQuote} busy={busy} />}
       <Text style={s.foot}>Le prix est calculé par le serveur selon la zone et la grille tarifaire active. Aucune estimation locale n’est utilisée.</Text>
     </Card>
