@@ -142,6 +142,16 @@ function CustomerHome({ profile }: { profile: Profile }) {
         : (target === 'pickup' ? 'Position GPS renseignée pour le retrait. Ajoutez ou vérifiez le libellé de l’adresse.' : 'Position GPS renseignée pour la destination. Ajoutez ou vérifiez le libellé de l’adresse.'));
     } catch (e) { setMessage(errText(e)); }
   }
+  function previewPoint(lat: string, lng: string, label: string) {
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (!lat.trim() || !lng.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      setMessage('Renseignez des coordonnées GPS valides avant d’afficher le point sur la carte.');
+      return;
+    }
+    void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + latitude + ',' + longitude).catch(() => setMessage('Impossible d’ouvrir la carte sur cet appareil.'));
+  }
+
   const input = useMemo(() => ({
     pickupLabel: pickup.trim(), dropoffLabel: dropoff.trim(),
     pickupLat: Number(pLat), pickupLng: Number(pLng), dropoffLat: Number(dLat), dropoffLng: Number(dLng),
@@ -213,9 +223,11 @@ function CustomerHome({ profile }: { profile: Profile }) {
       <Field label="ADRESSE DE RETRAIT" value={pickup} onChangeText={v => { setPickup(v); setQuote(null); }} placeholder="Ex. Plateau, avenue Pompidou" />
       <Button title="Utiliser ma position actuelle pour le retrait" onPress={useLocation} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE RETRAIT" value={pLat} onChangeText={v => { setPLat(v); setQuote(null); }} placeholder="14.6928" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE RETRAIT" value={pLng} onChangeText={v => { setPLng(v); setQuote(null); }} placeholder="-17.4467" keyboardType="decimal-pad" /></View></View>
+      <Button title="Vérifier le point de retrait sur la carte" onPress={() => previewPoint(pLat, pLng, 'retrait')} secondary />
       <Field label="ADRESSE DE DESTINATION" value={dropoff} onChangeText={v => { setDropoff(v); setQuote(null); }} placeholder="Ex. Mermoz, près de la pharmacie" />
       <Button title="Utiliser ma position actuelle pour la destination" onPress={() => useLocation('dropoff')} secondary />
       <View style={s.coords}><View style={s.coord}><Field label="LATITUDE DESTINATION" value={dLat} onChangeText={v => { setDLat(v); setQuote(null); }} placeholder="14.7060" keyboardType="decimal-pad" /></View><View style={s.coord}><Field label="LONGITUDE DESTINATION" value={dLng} onChangeText={v => { setDLng(v); setQuote(null); }} placeholder="-17.4750" keyboardType="decimal-pad" /></View></View>
+      <Button title="Vérifier le point de destination sur la carte" onPress={() => previewPoint(dLat, dLng, 'destination')} secondary />
       <Text style={s.label}>TYPE DE COLIS</Text>
       <View style={s.choices}>{([{ key: 'small_parcel', label: 'Petit colis' }, { key: 'document', label: 'Document' }, { key: 'medium_parcel', label: 'Colis moyen' }] as const).map(x => <TouchableOpacity key={x.key} onPress={() => { setCategory(x.key); setQuote(null); }} style={[s.choice, category === x.key && s.choiceOn]}><Text style={[s.choiceText, category === x.key && s.choiceTextOn]}>{x.label}</Text></TouchableOpacity>)}</View>
       <Field label="NOM DU DESTINATAIRE (FACULTATIF)" value={recipient} onChangeText={v => { setRecipient(v); setQuote(null); }} placeholder="Nom du destinataire" />
