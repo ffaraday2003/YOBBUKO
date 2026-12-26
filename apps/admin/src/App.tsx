@@ -203,14 +203,33 @@ export default function App() {
   }), [deliveries]);
 
   async function adminAction(action: 'approve_rider' | 'suspend_rider' | 'assign_pending_delivery', args: { rider_id?: string; delivery_id?: string }) {
+    if (busy) return;
     setBusy(true); setMessage('');
+    let successMessage = '';
     try {
       const { data, error } = await supabase.functions.invoke('admin-operations', { body: { action, ...args } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setMessage(data?.message || (action === 'approve_rider' ? 'Livreur approuvé.' : action === 'suspend_rider' ? 'Livreur suspendu.' : data?.assigned ? 'Livreur attribué.' : 'Aucun livreur disponible.'));
-      await refresh();
-    } catch (e) { setMessage(errorMessage(e)); }
+      if (action === 'assign_pending_delivery') {
+        if (typeof data?.ok !== 'boolean' || typeof data?.assigned !== 'boolean') {
+          throw new Error('Le service d’attribution a renvoyé une réponse invalide. Actualisez les livraisons avant de réessayer.');
+        }
+        successMessage = data.assigned ? 'Livreur attribué.' : data.message || 'Aucun livreur disponible pour le moment.';
+      } else {
+        if (data?.ok !== true || data.action !== action) {
+          throw new Error('Le service de gestion des livreurs a renvoyé une réponse invalide. Actualisez les profils avant de réessayer.');
+        }
+        successMessage = action === 'approve_rider' ? 'Livreur approuvé.' : 'Livreur suspendu.';
+        if (data.audit_warning === true) successMessage += ' Attention : l’action n’a pas pu être inscrite au journal d’audit.';
+      }
+    } catch (e) {
+      setMessage(errorMessage(e));
+      setBusy(false);
+      return;
+    }
+    setMessage(successMessage);
+    try { await refresh(); }
+    catch { setMessage(current => current + ' L’action est enregistrée ; actualisez le tableau pour vérifier le dernier état.'); }
     finally { setBusy(false); }
   }
 
