@@ -240,9 +240,10 @@ export default function App() {
       setTracking(null);
       return;
     }
+    const client = supabase;
     let active = true;
     const loadTracking = async () => {
-      const { data, error: trackingError } = await supabase.rpc('get_delivery_tracking', {
+      const { data, error: trackingError } = await client.rpc('get_delivery_tracking', {
         p_delivery_id: trackingId,
       });
       if (!active) return;
