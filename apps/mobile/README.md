@@ -9,7 +9,8 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 ## Setup
 1. Copy `.env.example` to `.env`.
 2. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the YOBBUKO Supabase project.
-3. Install dependencies with `npm install`.
+3. For standalone Android builds, set `GOOGLE_MAPS_API_KEY` to a restricted Google Maps key; `app.config.js` injects it through the `react-native-maps` config plugin. Expo Go supplies its own map configuration.
+3. Install the pinned dependencies with `npm ci` (the committed `package-lock.json` keeps installs reproducible).
 4. Run `npm start` and scan the QR code with Expo Go.
 
 ## Implemented
@@ -40,4 +41,4 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 - Do not accept live orders until SMS, zone/fare setup, payment providers, insurance, and operational/legal launch checks are complete.
 
 ## Checks
-Run `npm run typecheck` from this directory.
+Run `npm ci`, `npm run typecheck`, `npx expo install --check`, and `npx expo-doctor` from this directory. CI also audits dependencies and exports Android and iOS bundles.
