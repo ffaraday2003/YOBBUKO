@@ -31,6 +31,13 @@ type Delivery = {
   created_at: string;
 };
 type RiderProfile = { is_approved: boolean; is_available: boolean; vehicle_type: string };
+type DeliveryTracking = {
+  delivery_id: string; reference: string; status: string;
+  pickup_latitude: number | null; pickup_longitude: number | null;
+  dropoff_latitude: number | null; dropoff_longitude: number | null;
+  rider_latitude: number | null; rider_longitude: number | null;
+  rider_location_updated_at: string | null;
+};
 
 const colors = {
   navy: '#142B3B',
@@ -110,6 +117,8 @@ export default function App() {
   const [pickupPoint, setPickupPoint] = useState<{latitude:number;longitude:number}|null>(null);
   const [dropoffPoint, setDropoffPoint] = useState<{latitude:number;longitude:number}|null>(null);
   const [quote, setQuote] = useState<{quote_id:string;fare_xof:number;distance_meters:number;expires_at:string}|null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  const [tracking, setTracking] = useState<DeliveryTracking | null>(null);
   const [error, setError] = useState('');
 
   const configured = Boolean(supabase);
@@ -225,6 +234,31 @@ export default function App() {
       subscription?.remove();
     };
   }, [userId, trackingEnabled]);
+
+  useEffect(() => {
+    if (!supabase || !trackingId) {
+      setTracking(null);
+      return;
+    }
+    let active = true;
+    const loadTracking = async () => {
+      const { data, error: trackingError } = await supabase.rpc('get_delivery_tracking', {
+        p_delivery_id: trackingId,
+      });
+      if (!active) return;
+      if (trackingError) {
+        setError('Le suivi de cette livraison est momentanément indisponible.');
+        return;
+      }
+      setTracking(data as DeliveryTracking);
+    };
+    void loadTracking();
+    const interval = setInterval(() => void loadTracking(), 15000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [trackingId]);
 
   const sendOtp = async () => {
     if (!supabase) return;
@@ -494,6 +528,29 @@ export default function App() {
                 </View>
               </View>)}
           <Button label="Voir toutes mes courses" onPress={() => setTab('deliveries')} secondary />
+          {trackingId && tracking?.delivery_id === trackingId && <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Suivi de la livraison {tracking.reference}</Text>
+            {tracking.pickup_latitude !== null && tracking.pickup_longitude !== null &&
+             tracking.dropoff_latitude !== null && tracking.dropoff_longitude !== null ? <MapView
+              style={{ height: 230, width: '100%', borderRadius: 14, marginTop: 12 }}
+              initialRegion={{
+                latitude: tracking.pickup_latitude,
+                longitude: tracking.pickup_longitude,
+                latitudeDelta: 0.045,
+                longitudeDelta: 0.045,
+              }}
+              scrollEnabled zoomEnabled>
+              <Marker coordinate={{ latitude: tracking.pickup_latitude, longitude: tracking.pickup_longitude }} title="Retrait" pinColor="#12A89D"/>
+              <Marker coordinate={{ latitude: tracking.dropoff_latitude, longitude: tracking.dropoff_longitude }} title="Destination" pinColor="#142B3B"/>
+              {tracking.rider_latitude !== null && tracking.rider_longitude !== null && <Marker
+                coordinate={{ latitude: tracking.rider_latitude, longitude: tracking.rider_longitude }}
+                title="Position du livreur" description="Dernière position reçue" pinColor="#E09A32"/>}
+            </MapView> : <Text style={styles.body}>Les coordonnées de cette livraison ne sont pas disponibles.</Text>}
+            <Text style={styles.body}>{tracking.rider_location_updated_at
+              ? 'Dernière position reçue : ' + new Date(tracking.rider_location_updated_at).toLocaleTimeString('fr-FR')
+              : 'La position du livreur sera affichée dès qu’elle sera disponible.'}</Text>
+            <Text style={styles.muted}>Le suivi s’actualise automatiquement toutes les 15 secondes pendant que cet écran est ouvert.</Text>
+          </View>}
           <Button label="Actualiser" onPress={refresh} secondary />
         </>}
 
@@ -546,6 +603,11 @@ export default function App() {
               <View style={styles.deliveryTop}><Text style={styles.reference}>{item.public_reference}</Text><Text style={styles.fare}>{money(item.quoted_fare_xof)}</Text></View>
               <Text style={styles.route}>{item.pickup_label}</Text><Text style={styles.routeMuted}>↓ {item.dropoff_label}</Text>
               <Text style={styles.status}>{statusLabel[item.status] ?? item.status}</Text>
+              {profile.role === 'customer' && ['assigned','accepted','picked_up'].includes(item.status) && <Button
+                label={trackingId === item.id ? 'Masquer le suivi' : 'Suivre le livreur'}
+                onPress={() => setTrackingId(current => current === item.id ? null : item.id)}
+                secondary
+              />}
               {profile.role === 'rider' && item.status === 'assigned' && <View style={styles.actionRow}>
                 <View style={styles.actionFlex}><Button label="Accepter" onPress={() => riderDeliveryAction(item.id, 'accept')} disabled={busy} /></View>
                 <View style={styles.actionFlex}><Button label="Refuser" onPress={() => riderDeliveryAction(item.id, 'reject')} disabled={busy} secondary /></View>
