@@ -31,6 +31,9 @@ Support request:
 - The application functions that use PostGIS must retain a search path containing `extensions` after the move. `assign_nearest_rider`, `get_delivery_tracking`, `quote_delivery`, and `update_rider_location` already set `search_path = public, extensions`. `activate_rider_with_location` uses fully qualified `extensions.*` names with an empty search path.
 - Re-scan every function that references PostGIS before Support performs the move.
 
+
+The PostGIS extent helper overloads in `public` are owned by `supabase_admin` as extension objects; the SQL editor's `postgres` role cannot change their ACLs. The Security Advisor may therefore continue reporting these extension-owned `SECURITY DEFINER` helpers until Supabase Support relocates PostGIS to `extensions`. Do not attempt to change extension ownership or drop/recreate the extension to suppress the warning.
+
 ## Post-move verification
 
 1. Confirm `pg_extension.extnamespace` resolves to `extensions`.
