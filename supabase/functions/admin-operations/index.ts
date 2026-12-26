@@ -147,17 +147,16 @@ Deno.serve(async (req: Request) => {
     if (!isUuid(body.rule_id) || typeof body.is_active !== "boolean") return respond({ error: "Valid rule_id and is_active are required." }, 400);
     const { data: rule, error: readError } = await db.from("fare_rules").select("id,zone_id,name").eq("id", body.rule_id).maybeSingle();
     if (readError || !rule) return respond({ error: "Fare rule not found." }, 404);
-    if (body.is_active) {
-      const { data: zone } = await db.from("service_zones").select("is_active,boundary").eq("id", rule.zone_id).maybeSingle();
-      if (!zone?.is_active || !zone.boundary) return respond({ error: "Activate a service zone with a valid boundary before activating its fare rule." }, 409);
+    const { error } = await db.rpc("admin_set_fare_rule_active", {
+      p_rule_id: body.rule_id,
+      p_is_active: body.is_active,
+    });
+    if (error) {
+      const message = error.message.includes("Activate a service zone")
+        ? "Activate a service zone with a valid boundary before activating its fare rule."
+        : "Fare rule status could not be updated.";
+      return respond({ error: message }, 409);
     }
-    if (body.is_active) {
-      const { error: deactivateError } = await db.from("fare_rules").update({ is_active: false })
-        .eq("zone_id", rule.zone_id).eq("is_active", true).neq("id", body.rule_id);
-      if (deactivateError) return respond({ error: "The previous active fare rule could not be closed." }, 409);
-    }
-    const { error } = await db.from("fare_rules").update({ is_active: body.is_active }).eq("id", body.rule_id);
-    if (error) return respond({ error: "Fare rule status could not be updated." }, 409);
     const audited = await audit(body.is_active ? "fare_rule_activated" : "fare_rule_deactivated", "fare_rule", String(body.rule_id), { zone_id: rule.zone_id, name: rule.name });
     return respond({ ok: true, message: body.is_active ? "Tarif activé." : "Tarif désactivé.", audit_warning: !audited });
   }
