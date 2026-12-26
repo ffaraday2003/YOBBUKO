@@ -21,12 +21,12 @@ Deno.serve(async (req: Request) => {
   if (!url || !anonKey || !serviceKey) {
     return new Response(JSON.stringify({ error: "Server configuration unavailable" }), { status: 500, headers: cors });
   }
-  if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) {
+  if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) {
     return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: cors });
   }
 
   try {
-    const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
