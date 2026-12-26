@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import MapView, { Marker } from 'react-native-maps';
+import * as Location from 'expo-location';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './src/lib/supabase';
 
@@ -113,6 +114,7 @@ export default function App() {
 
   const configured = Boolean(supabase);
   const userId = session?.user.id;
+  const trackingEnabled = profile?.role === 'rider' && rider?.is_approved === true && (rider.is_available || deliveries.some(item => ['assigned', 'accepted', 'picked_up'].includes(item.status)));
 
   const loadProfile = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -178,6 +180,51 @@ export default function App() {
       .subscribe();
     return () => { void client.removeChannel(channel); };
   }, [userId, profile?.role, loadProfile]);
+
+  useEffect(() => {
+    if (!supabase || !userId || !trackingEnabled) return;
+    let active = true;
+    let subscription: Location.LocationSubscription | null = null;
+    let reportedError = false;
+
+    const startTracking = async () => {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!active) return;
+      if (permission.status !== 'granted') {
+        setError('Autorisez la localisation pendant l’utilisation de YOBBUKO pour recevoir et effectuer des livraisons.');
+        return;
+      }
+
+      subscription = await Location.watchPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        timeInterval: 30000,
+        distanceInterval: 50,
+      }, position => {
+        if (!active) return;
+        void supabase.rpc('update_rider_location', {
+          p_lat: position.coords.latitude,
+          p_lng: position.coords.longitude,
+        }).then(({ error: locationError }) => {
+          if (active && locationError && !reportedError) {
+            reportedError = true;
+            setError('La position du livreur n’a pas pu être actualisée. Vérifiez votre connexion.');
+          }
+        });
+      });
+    };
+
+    void startTracking().catch(() => {
+      if (active && !reportedError) {
+        reportedError = true;
+        setError('Impossible de démarrer le partage de position. Vérifiez les autorisations de localisation.');
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, [userId, trackingEnabled]);
 
   const sendOtp = async () => {
     if (!supabase) return;
