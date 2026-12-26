@@ -132,14 +132,16 @@ export default function App() {
         profileRows = Object.fromEntries((data || []).map((p: Profile) => [p.id, p]));
       }
       // Publish the dashboard snapshot atomically and only if it is still newest.
-      if (request !== refreshSequence.current) return;
+      if (request !== refreshSequence.current) return false;
       setDeliveries(deliveryRows);
       setRiders(riderRows);
       setAudit((a.data || []) as Audit[]);
       setProfiles(profileRows);
       setMessage('');
+      return true;
     } catch (e) {
       if (request === refreshSequence.current) setMessage(errorMessage(e));
+      return false;
     } finally {
       if (request === refreshSequence.current) setBusy(false);
     }
@@ -228,9 +230,10 @@ export default function App() {
       return;
     }
     setMessage(successMessage);
-    try { await refresh(); }
-    catch { setMessage(current => current + ' L’action est enregistrée ; actualisez le tableau pour vérifier le dernier état.'); }
-    finally { setBusy(false); }
+    try {
+      const refreshed = await refresh();
+      if (!refreshed) setMessage(current => (current ? current + ' ' : '') + 'L’action est enregistrée ; actualisez le tableau pour vérifier le dernier état.');
+    } finally { setBusy(false); }
   }
 
   const loadReadiness = useCallback(async () => {
@@ -249,6 +252,11 @@ export default function App() {
         typeof data.available_riders !== 'number' ||
         typeof data.pending_deliveries !== 'number' ||
         !data.checks || typeof data.checks !== 'object' ||
+        ![
+          'service_zone_configured', 'fare_rules_configured', 'rider_onboarding_started',
+          'rider_available_for_dispatch', 'orange_sms_configured', 'notification_worker_configured',
+          'notification_scheduler_configured', 'pilot_ready'
+        ].every(key => typeof data.checks[key] === 'boolean') ||
         typeof data.generated_at !== 'string' || !Number.isFinite(Date.parse(data.generated_at))
       ) {
         throw new Error('La vérification de préparation a renvoyé une réponse incomplète ou invalide.');
