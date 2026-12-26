@@ -15,11 +15,31 @@ security invoker
 set search_path = ''
 as $function$
 declare
-  v_rule public.fare_rules;
+  v_zone_id uuid;
   v_zone public.service_zones;
+  v_rule public.fare_rules;
 begin
   if p_rule_id is null or p_is_active is null then
     raise exception 'A rule ID and active state are required';
+  end if;
+
+  -- Always lock zone before any fare-rule row. This serializes activation and
+  -- deactivation for one zone and avoids cross-rule deadlocks.
+  select zone_id into v_zone_id
+    from public.fare_rules
+   where id = p_rule_id;
+
+  if not found then
+    raise exception 'Fare rule not found';
+  end if;
+
+  select * into v_zone
+    from public.service_zones
+   where id = v_zone_id
+   for update;
+
+  if not found then
+    raise exception 'Service zone not found';
   end if;
 
   select * into v_rule
@@ -27,24 +47,19 @@ begin
    where id = p_rule_id
    for update;
 
-  if not found then
-    raise exception 'Fare rule not found';
+  if not found or v_rule.zone_id <> v_zone_id then
+    raise exception 'Fare rule changed; retry the operation';
   end if;
 
   if p_is_active then
-    select * into v_zone
-      from public.service_zones
-     where id = v_rule.zone_id
-     for update;
-
-    if not found or not v_zone.is_active or v_zone.boundary is null then
+    if not v_zone.is_active or v_zone.boundary is null then
       raise exception 'Activate a service zone with a valid boundary first';
     end if;
 
     update public.fare_rules
        set is_active = false,
            effective_until = coalesce(effective_until, now())
-     where zone_id = v_rule.zone_id
+     where zone_id = v_zone_id
        and is_active = true
        and id <> p_rule_id;
 
