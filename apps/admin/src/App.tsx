@@ -97,6 +97,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const authGeneration = useRef(0);
   const refreshSequence = useRef(0);
+  const readinessSequence = useRef(0);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase.from('profiles').select('id,full_name,phone_e164,role').eq('id', userId).maybeSingle();
@@ -214,19 +215,33 @@ export default function App() {
   }
 
   const loadReadiness = useCallback(async () => {
+    const request = ++readinessSequence.current;
     setReadinessLoading(true);
     setReadinessError('');
     try {
       const { data, error } = await supabase.functions.invoke('platform-readiness', { body: {} });
       if (error) throw error;
-      if (!data || typeof data.active_service_zones !== 'number' || typeof data.active_fare_rules !== 'number' || !data.checks) {
-        throw new Error('La vérification de préparation a renvoyé une réponse invalide.');
+      if (
+        !data ||
+        typeof data.active_service_zones !== 'number' ||
+        typeof data.active_fare_rules !== 'number' ||
+        typeof data.rider_applications !== 'number' ||
+        typeof data.approved_riders !== 'number' ||
+        typeof data.available_riders !== 'number' ||
+        typeof data.pending_deliveries !== 'number' ||
+        !data.checks || typeof data.checks !== 'object' ||
+        typeof data.generated_at !== 'string' || !Number.isFinite(Date.parse(data.generated_at))
+      ) {
+        throw new Error('La vérification de préparation a renvoyé une réponse incomplète ou invalide.');
       }
-      setReadiness(data as PlatformReadiness);
+      if (request === readinessSequence.current) setReadiness(data as PlatformReadiness);
     } catch (e) {
-      setReadinessError(errorMessage(e));
+      if (request === readinessSequence.current) {
+        setReadiness(null);
+        setReadinessError(errorMessage(e));
+      }
     } finally {
-      setReadinessLoading(false);
+      if (request === readinessSequence.current) setReadinessLoading(false);
     }
   }, []);
 
