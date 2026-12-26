@@ -24,6 +24,12 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package.json
       - run: npm install --no-audit --no-fund
+      - name: Preserve resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-package-lock
+          path: apps/mobile/package-lock.json
+          retention-days: 1
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - run: npm run typecheck
