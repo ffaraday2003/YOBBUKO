@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: dependency-lockfiles-feature
+  group: dependency-lockfiles-feature-branch
   cancel-in-progress: false
 
 jobs:
