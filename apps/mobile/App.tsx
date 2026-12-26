@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -100,6 +101,7 @@ export default function App() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [tab, setTab] = useState<Tab>('home');
   const [booting, setBooting] = useState(true);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [busy, setBusy] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [fullName, setFullName] = useState('');
@@ -151,6 +153,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      setAppActive(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
     if (!supabase) {
       setBooting(false);
       return;
@@ -193,14 +202,15 @@ export default function App() {
   }, [userId, profile?.role, loadProfile]);
 
   useEffect(() => {
-    if (!supabase || !userId || !trackingEnabled) return;
+    if (!supabase || !userId || !trackingEnabled || !appActive) return;
     const client = supabase;
     let active = true;
     let subscription: Location.LocationSubscription | null = null;
     let reportedError = false;
 
     const startTracking = async () => {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const currentPermission = await Location.getForegroundPermissionsAsync();
+      const permission = currentPermission.status === 'granted' ? currentPermission : await Location.requestForegroundPermissionsAsync();
       if (!active) return;
       if (permission.status !== 'granted') {
         setError('Autorisez la localisation pendant l’utilisation de YOBBUKO pour recevoir et effectuer des livraisons.');
@@ -236,10 +246,10 @@ export default function App() {
       active = false;
       subscription?.remove();
     };
-  }, [userId, trackingEnabled]);
+  }, [userId, trackingEnabled, appActive]);
 
   useEffect(() => {
-    if (!supabase || !trackingId || tab !== 'deliveries') {
+    if (!supabase || !trackingId || tab !== 'deliveries' || !appActive) {
       setTracking(null);
       return;
     }
@@ -264,7 +274,7 @@ export default function App() {
       active = false;
       clearInterval(interval);
     };
-  }, [trackingId, tab]);
+  }, [trackingId, tab, appActive]);
 
   const sendOtp = async () => {
     if (!supabase) return;
