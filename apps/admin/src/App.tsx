@@ -245,12 +245,10 @@ export default function App() {
       if (error) throw error;
       if (
         !data ||
-        typeof data.active_service_zones !== 'number' ||
-        typeof data.active_fare_rules !== 'number' ||
-        typeof data.rider_applications !== 'number' ||
-        typeof data.approved_riders !== 'number' ||
-        typeof data.available_riders !== 'number' ||
-        typeof data.pending_deliveries !== 'number' ||
+        ![
+          data.active_service_zones, data.active_fare_rules, data.rider_applications,
+          data.approved_riders, data.available_riders, data.pending_deliveries
+        ].every(value => Number.isSafeInteger(value) && value >= 0) ||
         !data.checks || typeof data.checks !== 'object' ||
         ![
           'service_zone_configured', 'fare_rules_configured', 'rider_onboarding_started',
