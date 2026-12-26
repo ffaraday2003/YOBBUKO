@@ -3,7 +3,7 @@
 Expo / React Native application for the YOBBUKO customer and rider experiences on iOS and Android.
 
 ## Requirements
-- Node.js 20 LTS and npm
+- Node.js 22.13.x and npm
 - Expo Go for a device preview, or native build tooling for device builds
 
 ## Setup
