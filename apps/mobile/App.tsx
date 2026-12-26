@@ -171,6 +171,8 @@ export default function App() {
         setProfile(null);
         setRider(null);
         setDeliveries([]);
+        setTrackingId(null);
+        setTracking(null);
       }
     });
     return () => {
@@ -236,7 +238,7 @@ export default function App() {
   }, [userId, trackingEnabled]);
 
   useEffect(() => {
-    if (!supabase || !trackingId) {
+    if (!supabase || !trackingId || tab !== 'deliveries') {
       setTracking(null);
       return;
     }
@@ -251,7 +253,9 @@ export default function App() {
         setError('Le suivi de cette livraison est momentanément indisponible.');
         return;
       }
-      setTracking(data as DeliveryTracking);
+      const result = data as DeliveryTracking;
+      setTracking(result);
+      if (!['assigned', 'accepted', 'picked_up'].includes(result.status)) setTrackingId(null);
     };
     void loadTracking();
     const interval = setInterval(() => void loadTracking(), 15000);
@@ -259,7 +263,7 @@ export default function App() {
       active = false;
       clearInterval(interval);
     };
-  }, [trackingId]);
+  }, [trackingId, tab]);
 
   const sendOtp = async () => {
     if (!supabase) return;
@@ -642,7 +646,7 @@ export default function App() {
 
         {!!error && <Text style={styles.error}>{error}</Text>}
         <View style={styles.bottomNav}>
-          {(['home','deliveries','profile'] as Tab[]).map(item => <Pressable key={item} onPress={() => { setTab(item); setError(''); }} style={styles.navItem}><Text style={[styles.navText, tab === item && styles.navActive]}>{item === 'home' ? 'Accueil' : item === 'deliveries' ? 'Livraisons' : 'Profil'}</Text></Pressable>)}
+          {(['home','deliveries','profile'] as Tab[]).map(item => <Pressable key={item} onPress={() => { setTab(item); if (item !== 'deliveries') setTrackingId(null); setError(''); }} style={styles.navItem}><Text style={[styles.navText, tab === item && styles.navActive]}>{item === 'home' ? 'Accueil' : item === 'deliveries' ? 'Livraisons' : 'Profil'}</Text></Pressable>)}
         </View>
         <Text style={styles.footer}>YOBBUKO • La livraison, simplement.</Text>
       </ScrollView>
