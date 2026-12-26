@@ -1,0 +1,46 @@
+name: Dependency lockfiles
+
+on:
+  push:
+    branches:
+      - feature/operations-console
+    paths:
+      - "apps/mobile/package.json"
+      - "apps/operations/package.json"
+      - ".github/workflows/dependency-lockfiles.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lockfiles-feature
+  cancel-in-progress: false
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - name: Resolve mobile dependency lockfile
+        working-directory: apps/mobile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Resolve operations dependency lockfile
+        working-directory: apps/operations
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/package-lock.json apps/operations/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already current."
+            exit 0
+          fi
+          git commit -m "chore: lock mobile and operations dependencies"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
