@@ -194,6 +194,7 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !userId || !trackingEnabled) return;
+    const client = supabase;
     let active = true;
     let subscription: Location.LocationSubscription | null = null;
     let reportedError = false;
@@ -212,7 +213,7 @@ export default function App() {
         distanceInterval: 50,
       }, position => {
         if (!active) return;
-        void supabase.rpc('update_rider_location', {
+        void client.rpc('update_rider_location', {
           p_lat: position.coords.latitude,
           p_lng: position.coords.longitude,
         }).then(({ error: locationError }) => {
