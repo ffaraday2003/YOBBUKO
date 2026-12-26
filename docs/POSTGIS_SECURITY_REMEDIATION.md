@@ -28,7 +28,7 @@ Support request:
 
 - The PostGIS extension is in `public`, version 3.3.7, and `extrelocatable = false`.
 - The `anon` role has write privileges on `public.spatial_ref_sys`.
-- The application functions that use PostGIS must retain a search path containing `extensions` after the move. `quote_delivery` already sets `search_path = public, extensions`.
+- The application functions that use PostGIS must retain a search path containing `extensions` after the move. `assign_nearest_rider`, `get_delivery_tracking`, `quote_delivery`, and `update_rider_location` already set `search_path = public, extensions`. `activate_rider_with_location` uses fully qualified `extensions.*` names with an empty search path.
 - Re-scan every function that references PostGIS before Support performs the move.
 
 ## Post-move verification
