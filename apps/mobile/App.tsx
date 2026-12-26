@@ -404,8 +404,7 @@ export default function App() {
         {tab === 'home' && profile.role === 'customer' && <>
           <View style={styles.hero}>
             <Text style={styles.heroTitle}>Un colis à envoyer ?</Text>
-            <Text style={styles.heroText}>Réservez une course et suivez chaque étape depuis votre téléphone.</Text>
-            <View style={styles.comingSoon}><Text style={styles.comingSoonText}>Réservation et choix des adresses : prochaine étape d’intégration</Text></View>
+            <Text style={styles.heroText}>Choisissez les adresses, obtenez votre tarif et suivez chaque étape depuis votre téléphone.</Text>
           </View>
           <Section title="Votre activité" />
           <View style={styles.statCard}><Text style={styles.statNumber}>{deliveries.length}</Text><Text style={styles.statLabel}>Livraison(s) enregistrée(s)</Text></View>
@@ -560,8 +559,6 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.navy, padding: 22, borderRadius: 22, marginBottom: 24 },
   heroTitle: { color: colors.white, fontSize: 24, lineHeight: 30, fontWeight: '900' },
   heroText: { color: '#C4D3D8', fontSize: 13, lineHeight: 20, marginTop: 9 },
-  comingSoon: { backgroundColor: '#284454', padding: 12, borderRadius: 10, marginTop: 17 },
-  comingSoonText: { color: '#BCE8E2', fontSize: 11, lineHeight: 16 },
   sectionTitle: { color: colors.navy, fontSize: 17, fontWeight: '900', marginTop: 16, marginBottom: 12 },
   statCard: { backgroundColor: colors.white, borderRadius: 16, padding: 18, marginBottom: 8 },
   statNumber: { color: colors.navy, fontSize: 30, fontWeight: '900' },
