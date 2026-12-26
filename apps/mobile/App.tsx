@@ -487,14 +487,17 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
     try {
       const { error } = await supabase.rpc('apply_as_rider', { p_vehicle_type: 'motorcycle' });
       if (error) throw error;
-      setMessage('Candidature envoyée. Elle sera examinée par l’équipe YOBBUKO.');
-      await onProfileChanged();
-      await refresh();
     } catch (e) {
       setMessage(errText(e));
-    } finally {
       setBusy(false);
+      return;
     }
+    setMessage('Candidature envoyée. Elle sera examinée par l’équipe YOBBUKO.');
+    try { await onProfileChanged(); }
+    catch { setMessage(current => current + ' Votre candidature est enregistrée ; actualisez votre profil pour voir son statut.'); }
+    try { await refresh(); }
+    catch { setMessage(current => current + ' Actualisez votre espace livreur pour vérifier le statut.'); }
+    finally { setBusy(false); }
   }
   async function availability() {
     if (busy) return;
@@ -584,6 +587,7 @@ function RiderHome({ profile, onProfileChanged }: { profile: Profile; onProfileC
 
   return <ScrollView contentContainerStyle={s.content}>
     <View style={s.top}><View><Text style={s.eyebrow}>ESPACE LIVREUR</Text><Text style={s.pageTitle}>Bonjour {profile.full_name.split(' ')[0]}</Text></View><Text style={s.avatar}>Y</Text></View>
+    {!!refreshError && <Card title="Actualisation impossible"><Text style={s.message}>{refreshError}</Text><Button title="Réessayer" onPress={() => refresh().catch(e => setMessage(errText(e)))} secondary busy={busy} /></Card>}
     <Card title="Disponibilité"><Text style={s.body}>{rider.is_available ? 'Vous êtes visible pour le dispatch. Actualisez votre position régulièrement.' : 'Passez disponible lorsque vous êtes prêt à recevoir une course.'}</Text><Button title={rider.is_available ? 'Passer hors ligne' : 'Passer disponible'} onPress={availability} busy={busy} secondary={!rider.is_available} /></Card>
     <Card title="Mes courses actives">
       {orders.length === 0 ? <Text style={s.help}>Aucune course attribuée pour le moment.</Text> : orders.map(o => <View key={o.id} style={s.order}>
