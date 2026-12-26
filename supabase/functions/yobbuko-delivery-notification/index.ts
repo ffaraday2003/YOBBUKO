@@ -86,6 +86,17 @@ Deno.serve(async (req: Request) => {
   const participant = delivery.customer_id === authData.user.id || delivery.rider_id === authData.user.id;
   if (!participant && profile?.role !== "admin") return json({ error: "Not authorized for this delivery" }, 403);
 
+  // Only allow a notification after the corresponding delivery state is persisted.
+  // This prevents a participant from requesting a future or fabricated status SMS.
+  const requiredStatus: Record<string, string> = {
+    assigned: "assigned",
+    picked_up: "picked_up",
+    delivered: "delivered",
+  };
+  if (delivery.status !== requiredStatus[eventType]) {
+    return json({ error: "Notification does not match the current delivery status" }, 409);
+  }
+
   let notificationId: string | null = null;
   try {
     const { data: claim, error: claimError } = await admin.rpc("claim_delivery_sms_notification", {
