@@ -11,7 +11,7 @@ Responsive French-first operations dashboard for the Dakar pilot.
 - Phone OTP sign-in; no self-service account creation.
 - Admin role verification against public.profiles; non-admin sessions are signed out.
 - RLS-protected reads for deliveries, riders, profiles and financial ledger.
-- Live refresh for delivery and rider changes through Supabase Realtime.
+- Live delivery refresh through the configured Supabase Realtime publication; rider data refreshes on page refresh or after admin actions.
 - Rider approval/suspension and pending-delivery assignment through the guarded admin-operations Edge Function.
 - Read-only ledger. No direct browser writes to protected tables.
 
