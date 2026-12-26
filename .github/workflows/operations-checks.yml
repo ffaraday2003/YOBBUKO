@@ -22,4 +22,6 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
+      - name: Dependency security audit
+        run: npm audit --json || true
       - run: npm run build
