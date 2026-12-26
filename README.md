@@ -5,14 +5,15 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 ## Product surfaces
 - Customer mobile app: React Native + Expo, iOS and Android, French-first.
 - Rider mobile app: React Native + Expo, role-gated experience.
-- Operations console: responsive web admin.
+- Operations console: responsive web admin MVP in `apps/operations/` (Vite + React), with admin OTP sign-in, delivery/rider views, guarded rider approval and dispatch actions, and read-only ledger.
 - Backend: Supabase Auth, PostgreSQL/PostGIS, Realtime, Edge Functions.
 
 ## Repository map
 - `docs/`: product and engineering plans.
 - `supabase/migrations/`: ordered SQL foundation and hardening migrations.
 - `api/`: OpenAPI contract.
-- `apps/`: planned customer, rider and operations applications.
+- `apps/mobile/`: shared customer/rider Expo application for iOS and Android.
+- `apps/operations/`: responsive web operations console.
 
 ## Safety and engineering principles
 - Server calculates fares and controls roles, dispatch, delivery state and ledger entries.
@@ -30,4 +31,4 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 **Do not apply these migrations to production without staging validation.** The v0.1 schema contains permissive self-update policies that are removed by v0.3. Review the complete migration chain and current Supabase project before applying.
 
 ## Current integration status
-This repository is initialized from existing YOBBUKO planning and backend artifacts. A successful GitHub push does not mean the mobile apps, provider integrations, or backend migrations are deployed. Provider credentials, sender approval, merchant onboarding, map provider selection, final tariffs and launch-zone boundaries remain environment/onboarding tasks.
+The mobile client and operations-console MVP are now present in the repository. The operations console is deployed to a protected Vercel staging target for review. A successful GitHub push does not mean the mobile apps are published to app stores or that all provider integrations and launch requirements are complete. Provider credentials, sender approval, merchant onboarding, map provider selection, final tariffs and launch-zone boundaries remain environment/onboarding tasks.

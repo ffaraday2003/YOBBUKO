@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import MapView, { Marker } from 'react-native-maps';
+import * as Location from 'expo-location';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './src/lib/supabase';
 
@@ -30,6 +32,13 @@ type Delivery = {
   created_at: string;
 };
 type RiderProfile = { is_approved: boolean; is_available: boolean; vehicle_type: string };
+type DeliveryTracking = {
+  delivery_id: string; reference: string; status: string;
+  pickup_latitude: number | null; pickup_longitude: number | null;
+  dropoff_latitude: number | null; dropoff_longitude: number | null;
+  rider_latitude: number | null; rider_longitude: number | null;
+  rider_location_updated_at: string | null;
+};
 
 const colors = {
   navy: '#142B3B',
@@ -92,6 +101,7 @@ export default function App() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [tab, setTab] = useState<Tab>('home');
   const [booting, setBooting] = useState(true);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [busy, setBusy] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [fullName, setFullName] = useState('');
@@ -109,10 +119,13 @@ export default function App() {
   const [pickupPoint, setPickupPoint] = useState<{latitude:number;longitude:number}|null>(null);
   const [dropoffPoint, setDropoffPoint] = useState<{latitude:number;longitude:number}|null>(null);
   const [quote, setQuote] = useState<{quote_id:string;fare_xof:number;distance_meters:number;expires_at:string}|null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  const [tracking, setTracking] = useState<DeliveryTracking | null>(null);
   const [error, setError] = useState('');
 
   const configured = Boolean(supabase);
   const userId = session?.user.id;
+  const trackingEnabled = profile?.role === 'rider' && rider?.is_approved === true && (rider.is_available || deliveries.some(item => ['assigned', 'accepted', 'picked_up'].includes(item.status)));
 
   const loadProfile = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -140,6 +153,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      setAppActive(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
     if (!supabase) {
       setBooting(false);
       return;
@@ -160,6 +180,8 @@ export default function App() {
         setProfile(null);
         setRider(null);
         setDeliveries([]);
+        setTrackingId(null);
+        setTracking(null);
       }
     });
     return () => {
@@ -167,6 +189,92 @@ export default function App() {
       authListener.subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  useEffect(() => {
+    if (!supabase || !userId || !profile) return;
+    const client = supabase;
+    const channel = client.channel(`mobile-deliveries-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, () => {
+        void loadProfile(userId);
+      })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [userId, profile?.role, loadProfile]);
+
+  useEffect(() => {
+    if (!supabase || !userId || !trackingEnabled || !appActive) return;
+    const client = supabase;
+    let active = true;
+    let subscription: Location.LocationSubscription | null = null;
+    let reportedError = false;
+
+    const startTracking = async () => {
+      const currentPermission = await Location.getForegroundPermissionsAsync();
+      const permission = currentPermission.status === 'granted' ? currentPermission : await Location.requestForegroundPermissionsAsync();
+      if (!active) return;
+      if (permission.status !== 'granted') {
+        setError('Autorisez la localisation pendant l’utilisation de YOBBUKO pour recevoir et effectuer des livraisons.');
+        return;
+      }
+
+      subscription = await Location.watchPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        timeInterval: 30000,
+        distanceInterval: 50,
+      }, position => {
+        if (!active) return;
+        void client.rpc('update_rider_location', {
+          p_lat: position.coords.latitude,
+          p_lng: position.coords.longitude,
+        }).then(({ error: locationError }) => {
+          if (active && locationError && !reportedError) {
+            reportedError = true;
+            setError('La position du livreur n’a pas pu être actualisée. Vérifiez votre connexion.');
+          }
+        });
+      });
+    };
+
+    void startTracking().catch(() => {
+      if (active && !reportedError) {
+        reportedError = true;
+        setError('Impossible de démarrer le partage de position. Vérifiez les autorisations de localisation.');
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, [userId, trackingEnabled, appActive]);
+
+  useEffect(() => {
+    if (!supabase || !trackingId || tab !== 'deliveries' || !appActive) {
+      setTracking(null);
+      return;
+    }
+    const client = supabase;
+    let active = true;
+    const loadTracking = async () => {
+      const { data, error: trackingError } = await client.rpc('get_delivery_tracking', {
+        p_delivery_id: trackingId,
+      });
+      if (!active) return;
+      if (trackingError) {
+        setError('Le suivi de cette livraison est momentanément indisponible.');
+        return;
+      }
+      const result = data as DeliveryTracking;
+      setTracking(result);
+      if (!['assigned', 'accepted', 'picked_up'].includes(result.status)) setTrackingId(null);
+    };
+    void loadTracking();
+    const interval = setInterval(() => void loadTracking(), 15000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [trackingId, tab, appActive]);
 
   const sendOtp = async () => {
     if (!supabase) return;
@@ -404,8 +512,7 @@ export default function App() {
         {tab === 'home' && profile.role === 'customer' && <>
           <View style={styles.hero}>
             <Text style={styles.heroTitle}>Un colis à envoyer ?</Text>
-            <Text style={styles.heroText}>Réservez une course et suivez chaque étape depuis votre téléphone.</Text>
-            <View style={styles.comingSoon}><Text style={styles.comingSoonText}>Réservation et choix des adresses : prochaine étape d’intégration</Text></View>
+            <Text style={styles.heroText}>Choisissez les adresses, obtenez votre tarif et suivez chaque étape depuis votre téléphone.</Text>
           </View>
           <Section title="Votre activité" />
           <View style={styles.statCard}><Text style={styles.statNumber}>{deliveries.length}</Text><Text style={styles.statLabel}>Livraison(s) enregistrée(s)</Text></View>
@@ -422,10 +529,44 @@ export default function App() {
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>Disponibilité</Text>
               <Text style={styles.body}>{rider.is_available ? 'Vous êtes en ligne et pouvez recevoir des offres.' : 'Vous êtes hors ligne.'}</Text>
+              <Text style={styles.muted}>Votre position est partagée uniquement pendant que vous êtes en ligne ou sur une livraison active, et seulement lorsque l’application est ouverte.</Text>
               <Button label={busy ? 'Mise à jour…' : rider.is_available ? 'Passer hors ligne' : 'Passer en ligne'} onPress={toggleAvailability} disabled={busy} />
             </View>}
-          <Section title="Mes courses" />
-          <Text style={styles.body}>Les offres et les étapes de livraison apparaîtront ici dès qu’une course vous sera attribuée.</Text>
+          <Section title="Offres de livraison" />
+          {deliveries.filter(item => item.status === 'assigned').length === 0
+            ? <View style={styles.empty}><Text style={styles.emptyTitle}>Aucune offre en attente</Text><Text style={styles.body}>Les nouvelles courses apparaîtront ici dès qu’elles vous seront attribuées.</Text></View>
+            : deliveries.filter(item => item.status === 'assigned').map(item => <View key={item.id} style={styles.deliveryCard}>
+                <View style={styles.deliveryTop}><Text style={styles.reference}>{item.public_reference}</Text><Text style={styles.fare}>{money(item.quoted_fare_xof)}</Text></View>
+                <Text style={styles.route}>{item.pickup_label}</Text><Text style={styles.routeMuted}>↓ {item.dropoff_label}</Text>
+                <View style={styles.actionRow}>
+                  <View style={styles.actionFlex}><Button label="Accepter" onPress={() => riderDeliveryAction(item.id, 'accept')} disabled={busy} /></View>
+                  <View style={styles.actionFlex}><Button label="Refuser" onPress={() => riderDeliveryAction(item.id, 'reject')} disabled={busy} secondary /></View>
+                </View>
+              </View>)}
+          <Button label="Voir toutes mes courses" onPress={() => setTab('deliveries')} secondary />
+          {trackingId && tracking?.delivery_id === trackingId && <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Suivi de la livraison {tracking.reference}</Text>
+            {tracking.pickup_latitude !== null && tracking.pickup_longitude !== null &&
+             tracking.dropoff_latitude !== null && tracking.dropoff_longitude !== null ? <MapView
+              style={{ height: 230, width: '100%', borderRadius: 14, marginTop: 12 }}
+              initialRegion={{
+                latitude: tracking.pickup_latitude,
+                longitude: tracking.pickup_longitude,
+                latitudeDelta: 0.045,
+                longitudeDelta: 0.045,
+              }}
+              scrollEnabled zoomEnabled>
+              <Marker coordinate={{ latitude: tracking.pickup_latitude, longitude: tracking.pickup_longitude }} title="Retrait" pinColor="#12A89D"/>
+              <Marker coordinate={{ latitude: tracking.dropoff_latitude, longitude: tracking.dropoff_longitude }} title="Destination" pinColor="#142B3B"/>
+              {tracking.rider_latitude !== null && tracking.rider_longitude !== null && <Marker
+                coordinate={{ latitude: tracking.rider_latitude, longitude: tracking.rider_longitude }}
+                title="Position du livreur" description="Dernière position reçue" pinColor="#E09A32"/>}
+            </MapView> : <Text style={styles.body}>Les coordonnées de cette livraison ne sont pas disponibles.</Text>}
+            <Text style={styles.body}>{tracking.rider_location_updated_at
+              ? 'Dernière position reçue : ' + new Date(tracking.rider_location_updated_at).toLocaleTimeString('fr-FR')
+              : 'La position du livreur sera affichée dès qu’elle sera disponible.'}</Text>
+            <Text style={styles.muted}>Le suivi s’actualise automatiquement toutes les 15 secondes pendant que cet écran est ouvert.</Text>
+          </View>}
           <Button label="Actualiser" onPress={refresh} secondary />
         </>}
 
@@ -478,6 +619,11 @@ export default function App() {
               <View style={styles.deliveryTop}><Text style={styles.reference}>{item.public_reference}</Text><Text style={styles.fare}>{money(item.quoted_fare_xof)}</Text></View>
               <Text style={styles.route}>{item.pickup_label}</Text><Text style={styles.routeMuted}>↓ {item.dropoff_label}</Text>
               <Text style={styles.status}>{statusLabel[item.status] ?? item.status}</Text>
+              {profile.role === 'customer' && ['assigned','accepted','picked_up'].includes(item.status) && <Button
+                label={trackingId === item.id ? 'Masquer le suivi' : 'Suivre le livreur'}
+                onPress={() => setTrackingId(current => current === item.id ? null : item.id)}
+                secondary
+              />}
               {profile.role === 'rider' && item.status === 'assigned' && <View style={styles.actionRow}>
                 <View style={styles.actionFlex}><Button label="Accepter" onPress={() => riderDeliveryAction(item.id, 'accept')} disabled={busy} /></View>
                 <View style={styles.actionFlex}><Button label="Refuser" onPress={() => riderDeliveryAction(item.id, 'reject')} disabled={busy} secondary /></View>
@@ -511,7 +657,7 @@ export default function App() {
 
         {!!error && <Text style={styles.error}>{error}</Text>}
         <View style={styles.bottomNav}>
-          {(['home','deliveries','profile'] as Tab[]).map(item => <Pressable key={item} onPress={() => { setTab(item); setError(''); }} style={styles.navItem}><Text style={[styles.navText, tab === item && styles.navActive]}>{item === 'home' ? 'Accueil' : item === 'deliveries' ? 'Livraisons' : 'Profil'}</Text></Pressable>)}
+          {(['home','deliveries','profile'] as Tab[]).map(item => <Pressable key={item} onPress={() => { setTab(item); if (item !== 'deliveries') setTrackingId(null); setError(''); }} style={styles.navItem}><Text style={[styles.navText, tab === item && styles.navActive]}>{item === 'home' ? 'Accueil' : item === 'deliveries' ? 'Livraisons' : 'Profil'}</Text></Pressable>)}
         </View>
         <Text style={styles.footer}>YOBBUKO • La livraison, simplement.</Text>
       </ScrollView>
@@ -560,8 +706,6 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.navy, padding: 22, borderRadius: 22, marginBottom: 24 },
   heroTitle: { color: colors.white, fontSize: 24, lineHeight: 30, fontWeight: '900' },
   heroText: { color: '#C4D3D8', fontSize: 13, lineHeight: 20, marginTop: 9 },
-  comingSoon: { backgroundColor: '#284454', padding: 12, borderRadius: 10, marginTop: 17 },
-  comingSoonText: { color: '#BCE8E2', fontSize: 11, lineHeight: 16 },
   sectionTitle: { color: colors.navy, fontSize: 17, fontWeight: '900', marginTop: 16, marginBottom: 12 },
   statCard: { backgroundColor: colors.white, borderRadius: 16, padding: 18, marginBottom: 8 },
   statNumber: { color: colors.navy, fontSize: 30, fontWeight: '900' },
