@@ -168,6 +168,17 @@ export default function App() {
     };
   }, [loadProfile]);
 
+  useEffect(() => {
+    if (!supabase || !userId || !profile) return;
+    const client = supabase;
+    const channel = client.channel(`mobile-deliveries-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, () => {
+        void loadProfile(userId);
+      })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [userId, profile?.role, loadProfile]);
+
   const sendOtp = async () => {
     if (!supabase) return;
     const phone = normalizeSenegalPhone(phoneInput);
@@ -423,8 +434,18 @@ export default function App() {
               <Text style={styles.body}>{rider.is_available ? 'Vous êtes en ligne et pouvez recevoir des offres.' : 'Vous êtes hors ligne.'}</Text>
               <Button label={busy ? 'Mise à jour…' : rider.is_available ? 'Passer hors ligne' : 'Passer en ligne'} onPress={toggleAvailability} disabled={busy} />
             </View>}
-          <Section title="Mes courses" />
-          <Text style={styles.body}>Les offres et les étapes de livraison apparaîtront ici dès qu’une course vous sera attribuée.</Text>
+          <Section title="Offres de livraison" />
+          {deliveries.filter(item => item.status === 'assigned').length === 0
+            ? <View style={styles.empty}><Text style={styles.emptyTitle}>Aucune offre en attente</Text><Text style={styles.body}>Les nouvelles courses apparaîtront ici dès qu’elles vous seront attribuées.</Text></View>
+            : deliveries.filter(item => item.status === 'assigned').map(item => <View key={item.id} style={styles.deliveryCard}>
+                <View style={styles.deliveryTop}><Text style={styles.reference}>{item.public_reference}</Text><Text style={styles.fare}>{money(item.quoted_fare_xof)}</Text></View>
+                <Text style={styles.route}>{item.pickup_label}</Text><Text style={styles.routeMuted}>↓ {item.dropoff_label}</Text>
+                <View style={styles.actionRow}>
+                  <View style={styles.actionFlex}><Button label="Accepter" onPress={() => riderDeliveryAction(item.id, 'accept')} disabled={busy} /></View>
+                  <View style={styles.actionFlex}><Button label="Refuser" onPress={() => riderDeliveryAction(item.id, 'reject')} disabled={busy} secondary /></View>
+                </View>
+              </View>)}
+          <Button label="Voir toutes mes courses" onPress={() => setTab('deliveries')} secondary />
           <Button label="Actualiser" onPress={refresh} secondary />
         </>}
 
