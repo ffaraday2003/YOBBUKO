@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
     const name = textValue(body.name, 100);
     const base = body.base_fare_xof, perKm = body.per_km_xof, minimum = body.minimum_fare_xof, commission = body.commission_percent;
     if (!name || !Number.isSafeInteger(base) || Number(base) < 0 || !Number.isSafeInteger(perKm) || Number(perKm) < 0 ||
-        !Number.isSafeInteger(minimum) || Number(minimum) < 0 || typeof commission !== "number" ||
+        !Number.isSafeInteger(minimum) || Number(minimum) < 1 || typeof commission !== "number" ||
         !Number.isFinite(commission) || commission < 0 || commission > 50) {
       return respond({ error: "Enter valid prices in FCFA and a commission between 0 and 50%." }, 400);
     }
@@ -150,6 +150,11 @@ Deno.serve(async (req: Request) => {
     if (body.is_active) {
       const { data: zone } = await db.from("service_zones").select("is_active,boundary").eq("id", rule.zone_id).maybeSingle();
       if (!zone?.is_active || !zone.boundary) return respond({ error: "Activate a service zone with a valid boundary before activating its fare rule." }, 409);
+    }
+    if (body.is_active) {
+      const { error: deactivateError } = await db.from("fare_rules").update({ is_active: false })
+        .eq("zone_id", rule.zone_id).eq("is_active", true).neq("id", body.rule_id);
+      if (deactivateError) return respond({ error: "The previous active fare rule could not be closed." }, 409);
     }
     const { error } = await db.from("fare_rules").update({ is_active: body.is_active }).eq("id", body.rule_id);
     if (error) return respond({ error: "Fare rule status could not be updated." }, 409);
