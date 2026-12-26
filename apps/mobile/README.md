@@ -41,6 +41,7 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 - The role shown in the app is read from the database profile and is not user-selectable.
 - Rider approval, availability, dispatch acceptance, pickup and delivery completion are enforced by backend RPCs.
 - All customer/rider data access remains subject to Supabase RLS.
+- The Expo fingerprint toolchain's transitive `minimatch` dependency is overridden to patched `11.0.27`; keep this override and the npm lockfile synchronized.
 - Do not accept live orders until SMS, zone/fare setup, payment providers, insurance, and operational/legal launch checks are complete.
 
 ## Checks
