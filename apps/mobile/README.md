@@ -22,6 +22,8 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 - Customer delivery creation from a valid, unexpired quote, followed by dispatch invocation.
 - Customer and rider delivery lists from the authenticated user's own records.
 - Realtime delivery status refresh through the published `deliveries` table, subject to row-level security.
+- Customer live delivery map with pickup, destination and the rider's last fresh position; tracking refreshes every 15 seconds while the tracking screen is open.
+- Approved rider foreground GPS sharing while online or handling an active delivery, using the server-validated `update_rider_location` RPC. Sharing stops when the rider is offline or the app is closed.
 - Rider application through the server-side `apply_as_rider` RPC.
 - Rider approval status and online/offline availability through the server-side `set_rider_availability` RPC.
 - Rider delivery actions through server-side accept, reject, pickup and time-limited drop-off PIN RPCs.
@@ -32,7 +34,7 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 - Enable Supabase Phone Auth and configure a supported SMS provider or a verified Auth Send SMS Hook before real OTP sign-in can work. The separate Orange transactional-SMS Edge Function does not automatically configure Supabase Auth OTP delivery.
 - Add the YOBBUKO Supabase URL and publishable key to the local `.env`; never place service-role keys or provider secrets in the app.
 - Configure and validate Dakar service-zone boundaries and active fare rules before customers can request quotes; the app rejects locations outside configured zones.
-- Complete background/closed-app rider location updates and customer live map tracking. The current implementation deliberately shares location only while the app is open.
+- Background/closed-app rider location updates. The current implementation deliberately shares location only while the app is open and requests no background permission.
 - Integrate and test payment providers, and finish operational launch checks.
 
 ## Security notes
