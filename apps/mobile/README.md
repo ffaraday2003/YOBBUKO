@@ -25,13 +25,14 @@ Expo / React Native application for the YOBBUKO customer and rider experiences o
 - Rider application through the server-side `apply_as_rider` RPC.
 - Rider approval status and online/offline availability through the server-side `set_rider_availability` RPC.
 - Rider delivery actions through server-side accept, reject, pickup and time-limited drop-off PIN RPCs.
+- Foreground GPS sharing only while an approved rider is online or has an active delivery; it stops automatically when the rider goes offline or the active delivery ends. The app requests no background location permission.
 - Rider delivery completion never reads or exposes the stored PIN hash.
 
 ## Configuration still required
 - Enable Supabase Phone Auth and configure a supported SMS provider or a verified Auth Send SMS Hook before real OTP sign-in can work. The separate Orange transactional-SMS Edge Function does not automatically configure Supabase Auth OTP delivery.
 - Add the YOBBUKO Supabase URL and publishable key to the local `.env`; never place service-role keys or provider secrets in the app.
 - Configure and validate Dakar service-zone boundaries and active fare rules before customers can request quotes; the app rejects locations outside configured zones.
-- Complete turn-by-turn rider location tracking and customer live map tracking.
+- Complete background/closed-app rider location updates and customer live map tracking. The current implementation deliberately shares location only while the app is open.
 - Integrate and test payment providers, and finish operational launch checks.
 
 ## Security notes
