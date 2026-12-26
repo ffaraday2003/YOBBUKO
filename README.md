@@ -12,7 +12,8 @@ YOBBUKO is a Dakar-focused, motorcycle-first delivery platform. This repository 
 - `docs/`: product and engineering plans.
 - `supabase/migrations/`: ordered SQL foundation and hardening migrations.
 - `api/`: OpenAPI contract.
-- `apps/mobile/`: shared customer/rider Expo application for iOS and Android.\n- `apps/operations/`: responsive web operations console.
+- `apps/mobile/`: shared customer/rider Expo application for iOS and Android.
+- `apps/operations/`: responsive web operations console.
 
 ## Safety and engineering principles
 - Server calculates fares and controls roles, dispatch, delivery state and ledger entries.
