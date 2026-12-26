@@ -292,13 +292,15 @@ function CustomerHome({ profile }: { profile: Profile }) {
               p_reason: 'Annulée par le client'
             });
             if (error) throw error;
-            setMessage('Votre demande a été annulée.');
-            await refresh();
           } catch (e) {
             setMessage(errText(e));
-          } finally {
             setBusy(false);
+            return;
           }
+          setMessage('Votre demande a été annulée.');
+          try { await refresh(); }
+          catch { setMessage(current => current + ' L’annulation est enregistrée ; actualisez « Mes livraisons » pour vérifier le statut.'); }
+          finally { setBusy(false); }
         })();
       } }
     ]);
