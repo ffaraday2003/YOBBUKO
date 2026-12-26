@@ -479,6 +479,7 @@ export default function App() {
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>Disponibilité</Text>
               <Text style={styles.body}>{rider.is_available ? 'Vous êtes en ligne et pouvez recevoir des offres.' : 'Vous êtes hors ligne.'}</Text>
+              <Text style={styles.muted}>Votre position est partagée uniquement pendant que vous êtes en ligne ou sur une livraison active, et seulement lorsque l’application est ouverte.</Text>
               <Button label={busy ? 'Mise à jour…' : rider.is_available ? 'Passer hors ligne' : 'Passer en ligne'} onPress={toggleAvailability} disabled={busy} />
             </View>}
           <Section title="Offres de livraison" />
