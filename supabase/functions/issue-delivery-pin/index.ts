@@ -93,12 +93,15 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authHeader = req.headers.get("Authorization");
-  if (!url || !anonKey || !serviceKey || !authHeader) {
-    return json({ error: "Server configuration or authentication missing" }, 500);
+  if (!url || !anonKey || !serviceKey) {
+    return json({ error: "Server configuration unavailable" }, 500);
+  }
+  if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) {
+    return json({ error: "Authentication required" }, 401);
   }
 
   try {
-    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
